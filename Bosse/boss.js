@@ -31,7 +31,7 @@ window.BossScene = (function () {
 
   // Typfarben in der Reihenfolge der Typ-Nummern aus dem Spiel (wie im Save-Editor)
   var TYPE_HEX = ['#bbbbaa', '#bb5544', '#96caff', '#9553cd', '#a67439', '#bbaa66', '#92c12a', '#6e4370', '#aaaabb',
-    '#ff421c', '#2c9be3', '#62bc5a', '#ffdc00', '#ff6380', '#74cfc0', '#5670be', '#4e4545', '#ec8fe6'];
+    '#ff421c', '#2c9be3', '#62bc5a', '#ffdc00', '#ff6380', '#74cfc0', '#5670be', '#4e4545', '#ec8fe6', '#68a090'];   // 18 = ??? (Typ von Fluch in Gen 4)
 
   // Ordenkoffer je Spiel – Bild (boss.css, .bs[data-set]), Größe in Bildpunkten des Bildschirms, Lage der Orden
   // [x, y, Breite, Höhe] und (Pixelgrafik) ihres Glitzerns [x, y] wie im Spiel; max = größte ganzzahlige Vergrößerung:

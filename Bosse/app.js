@@ -230,7 +230,7 @@ const TYPES = ['normal', 'fighting', 'flying', 'poison', 'ground', 'rock', 'bug'
   'electric', 'psychic', 'ice', 'dragon', 'dark', 'fairy'];
 // Typfarben wie im Save-Viewer (Reihenfolge = Typ-Index der Spieldaten)
 const TYPE_HEX = ['#bbbbaa', '#bb5544', '#96caff', '#9553cd', '#a67439', '#bbaa66', '#92c12a', '#6e4370', '#aaaabb',
-  '#ff421c', '#2c9be3', '#62bc5a', '#ffdc00', '#ff6380', '#74cfc0', '#5670be', '#4e4545', '#ec8fe6'];
+  '#ff421c', '#2c9be3', '#62bc5a', '#ffdc00', '#ff6380', '#74cfc0', '#5670be', '#4e4545', '#ec8fe6', '#68a090'];   // 18 = ??? (Typ von Fluch in Gen 4)
 const SPR = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites';
 const gameSpr = () => `${SPR}/pokemon/versions/${G.sprites}`;
 // Große Bilder: OR/AS als 3D-Renderbild aus Pokémon HOME (weich skaliert, img.is-3d), fehlt es, das ORAS-Sprite

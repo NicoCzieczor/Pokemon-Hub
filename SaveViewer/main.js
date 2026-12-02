@@ -15,7 +15,7 @@
 
   // Typfarben wie im restlichen Hub, Reihenfolge = PKHeX-Typ-Index
   var TYPE_HEX = ['#bbbbaa', '#bb5544', '#96caff', '#9553cd', '#a67439', '#bbaa66', '#92c12a', '#6e4370', '#aaaabb',
-    '#ff421c', '#2c9be3', '#62bc5a', '#ffdc00', '#ff6380', '#74cfc0', '#5670be', '#4e4545', '#ec8fe6'];
+    '#ff421c', '#2c9be3', '#62bc5a', '#ffdc00', '#ff6380', '#74cfc0', '#5670be', '#4e4545', '#ec8fe6', '#68a090'];   // 18 = ??? (Typ von Fluch in Gen 4)
   var TYPE_RGB = TYPE_HEX.map(function (h) {
     return [1, 3, 5].map(function (i) { return parseInt(h.substr(i, 2), 16); }).join(',');
   });

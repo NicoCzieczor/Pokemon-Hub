@@ -20,7 +20,7 @@
   var ICON_SPR = SPR + '/pokemon/versions/generation-vii/icons/';
   // Typfarben wie im restlichen Hub, Reihenfolge = PKHeX-Typ-Index
   var TYPE_HEX = ['#bbbbaa', '#bb5544', '#96caff', '#9553cd', '#a67439', '#bbaa66', '#92c12a', '#6e4370', '#aaaabb',
-    '#ff421c', '#2c9be3', '#62bc5a', '#ffdc00', '#ff6380', '#74cfc0', '#5670be', '#4e4545', '#ec8fe6'];
+    '#ff421c', '#2c9be3', '#62bc5a', '#ffdc00', '#ff6380', '#74cfc0', '#5670be', '#4e4545', '#ec8fe6', '#68a090'];   // 18 = ??? (Typ von Fluch in Gen 4)
   // Entwicklung durch Levelaufstieg mit bestimmter Attacke (Originalspiel): Art → [Attacke, Entwicklung]
   var MOVE_EVOS = { 108: [205, 463], 114: [246, 465], 190: [458, 424], 193: [246, 469], 221: [246, 473], 438: [102, 185], 439: [102, 122] };
   // Handy/Tablet: kein direktes Ersetzen (gibt es dort nicht zuverlässig), Anleitung für Emulator-Apps
