@@ -1,0 +1,173 @@
+/* Chronik-Fenster des Run-Dashboards (chronicle.js): Zeitleiste des Runs und das Bild zum Verschicken.
+   Das Bild selbst wird im Canvas gezeichnet und hat eigene feste Farben – hier steht nur das Fenster. */
+
+.btn.chron-open {
+  height: 34px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+}
+
+html.chron-open-page { overflow: hidden; }
+
+.chron { position: fixed; inset: 0; z-index: 9400; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.chron[hidden] { display: none; }
+.chron-overlay { position: absolute; inset: 0; background: rgba(var(--t-n-050614), 0.78); }
+.chron-dialog {
+  position: relative;
+  width: min(760px, 100%);
+  max-height: min(88vh, 900px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid var(--color-border);
+  border-radius: 20px;
+  background: var(--color-surface);
+  box-shadow: 0 24px 80px rgba(var(--t-shade), 0.5);
+}
+
+.chron-head { display: flex; align-items: center; gap: 12px; }
+.chron-head h2 { margin: 0; flex: 1; min-width: 0; font-size: 1.1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chron-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 12px; background: rgba(var(--t-ink), 0.06); }
+.chron-tabs button {
+  border: none;
+  border-radius: 9px;
+  padding: 6px 14px;
+  background: transparent;
+  color: var(--color-muted);
+  font-weight: 800;
+  font-size: 0.82rem;
+}
+.chron-tabs button.is-active { background: var(--color-accent); color: rgb(var(--t-n-0f172a)); }
+.chron-close { flex-shrink: 0; }
+
+/* Zustand des Runs: läuft / gewonnen / verloren */
+.chron-state {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--card-line);
+  border-radius: 14px;
+  background: var(--card-bg);
+  font-size: 0.86rem;
+}
+.chron-state.is-win { border-color: rgba(var(--t-acc), 0.5); background: rgba(var(--t-acc-glow), 0.08); }
+.chron-state.is-lost { border-color: rgba(240, 112, 96, 0.4); background: rgba(240, 112, 96, 0.07); }
+.chron-end { display: inline-flex; align-items: center; gap: 6px; color: var(--color-muted); }
+.chron-state .btn { padding: 6px 12px; border-radius: 10px; font-size: 0.8rem; }
+
+.chron-pane { display: flex; flex-direction: column; gap: 10px; min-height: 0; flex: 1; }
+.chron-pane[hidden] { display: none; }
+
+.chron-add { display: flex; gap: 8px; }
+.chron-add input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: rgba(var(--t-ink), 0.07);
+  color: var(--color-text);
+  font-size: 0.88rem;
+  outline: none;
+}
+.chron-add input:focus { border-color: var(--color-accent); }
+.chron-add .btn { padding: 8px 14px; border-radius: 10px; font-size: 0.84rem; }
+
+/* Zeitleiste: je Tag eine Überschrift, darunter die Ereignisse an einer Linie */
+.chron-list { overflow-y: auto; min-height: 120px; padding-right: 4px; }
+.chron-list h3 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 8px 0 6px;
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.chron-list h3 small { margin-left: 6px; font-weight: 600; letter-spacing: 0; text-transform: none; opacity: 0.8; }
+.chron-list ol { list-style: none; margin: 0 0 6px; padding: 0; }
+.chron-ev {
+  --dot: rgb(var(--t-g-b1b3cc));
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px 14px 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+}
+.chron-ev::before {                     /* durchgehende Linie hinter den Punkten */
+  content: '';
+  position: absolute;
+  left: 58px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: rgba(var(--t-ink), 0.09);
+}
+.chron-ev time { color: var(--color-muted); font-size: 0.74rem; font-variant-numeric: tabular-nums; text-align: right; }
+.chron-dot { position: relative; width: 12px; height: 12px; margin: 0 auto; border-radius: 50%; background: var(--dot); box-shadow: 0 0 0 3px var(--color-surface); }
+.chron-ev img, .chron-noimg { width: 36px; height: 36px; object-fit: contain; image-rendering: pixelated; }
+.chron-txt { display: flex; flex-direction: column; min-width: 0; font-size: 0.9rem; line-height: 1.3; }
+.chron-txt small { color: var(--color-muted); font-size: 0.76rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chron-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(var(--t-ink), 0.1);
+  color: var(--color-muted);
+  font-size: 0.68rem;
+  font-weight: 800;
+  vertical-align: 1px;
+}
+.chron-ev.is-catch  { --dot: rgb(var(--t-f-8ff0a4)); }
+.chron-ev.is-miss   { --dot: rgb(var(--t-f-ff9b8e)); }
+.chron-ev.is-death  { --dot: rgb(var(--t-g-b1b3cc)); }
+.chron-ev.is-death img { filter: grayscale(1); opacity: 0.75; }
+.chron-ev.is-boss   { --dot: rgb(var(--t-acc)); }
+.chron-ev.is-moment { --dot: rgb(var(--t-acc2)); }
+.chron-ev.is-moment .chron-txt { font-style: italic; }
+.chron-ev.is-start, .chron-ev.is-end { --dot: rgb(var(--t-white)); font-weight: 800; }
+.chron-ev.is-end.is-win { --dot: rgb(var(--t-acc)); }
+.chron-ev.is-end.is-lost { --dot: rgb(var(--t-f-ff9b8e)); }
+.chron-del { width: 26px; height: 26px; opacity: 0.6; }
+.chron-del:hover { opacity: 1; }
+.chron-empty { margin: 0; padding: 28px 12px; text-align: center; color: var(--color-muted); }
+
+/* Bild */
+.chron-pic { overflow-y: auto; min-height: 160px; border-radius: 14px; background: rgba(var(--t-shade), 0.25); }
+.chron-pic img { display: block; width: 100%; height: auto; border-radius: 14px; }
+.chron-hint { margin: 8px 4px 4px; color: var(--color-muted); font-size: 0.76rem; }
+.chron-pic-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.chron-pic-actions .btn { padding: 9px 14px; border-radius: 12px; font-size: 0.86rem; }
+.chron-pic-actions .btn-primary { box-shadow: none; }
+.chron-pic-actions .btn[hidden] { display: none; }
+.chron-msg { color: var(--color-muted); font-size: 0.8rem; }
+
+/* Handy: Fenster füllt den Bildschirm */
+@media (max-width: 720px) {
+  .chron { padding: 0; align-items: stretch; }
+  .chron-dialog { width: 100%; max-height: none; height: 100%; border: none; border-radius: 0; padding: 14px 12px calc(12px + env(safe-area-inset-bottom)); }
+  .chron-head { flex-wrap: wrap; }
+  .chron-head h2 { flex-basis: calc(100% - 50px); order: 1; }
+  .chron-close { order: 2; }
+  .chron-tabs { order: 3; width: 100%; }
+  .chron-tabs button { flex: 1; }
+  .chron-ev { grid-template-columns: 38px 14px 32px minmax(0, 1fr) auto; gap: 6px; }
+  .chron-ev::before { left: 50px; }
+  .chron-ev img, .chron-noimg { width: 32px; height: 32px; }
+  .btn.chron-open span { display: none; }
+  .btn.chron-open { width: 34px; padding: 0; justify-content: center; }
+}

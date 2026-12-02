@@ -497,6 +497,22 @@ select option {
 .run-tab { flex-direction: column; align-items: center; gap: 3px; padding: 5px 8px; min-width: 68px; }
 .run-tab-cover { display: flex; gap: 2px; height: 38px; align-items: center; justify-content: center; }
 .run-tab-cover img { height: 100%; width: auto; max-width: 42px; object-fit: contain; border-radius: 2px; }
+/* Beendeter Run (Archiv der Statistik): Abzeichen oben rechts, verlorene Runs etwas blasser */
+.run-tab.is-ended { position: relative; }
+.run-tab-end {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--color-surface);
+}
+.run-tab-end.is-win { background: rgb(var(--t-acc)); color: rgb(var(--t-n-0f172a)); }
+.run-tab-end.is-lost { background: rgb(var(--t-f-ff9b8e)); color: rgb(var(--t-n-0f172a)); }
+.run-tab.is-lost .run-tab-cover { filter: grayscale(0.7); opacity: 0.75; }
 .run-delete-popup-inner { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 14px; padding: 12px 14px; box-shadow: 0 10px 32px rgba(var(--t-shade), 0.5); display: flex; flex-direction: column; gap: 10px; min-width: 220px; }
 .run-delete-popup-label { font-size: 0.84rem; font-weight: 700; color: var(--color-text); }
 .run-delete-popup-btns { display: flex; gap: 6px; }

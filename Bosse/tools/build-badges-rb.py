@@ -13,7 +13,13 @@ Trainerpass-Orden und Trainer-Sprites von Rot / Blau für den Boss-Planer (Bosse
 Farben: data/sgb/sgb_palettes.asm. Am Ende stehen die Werte für boss.js (BADGES.rb: [x, y, Breite, Höhe] der
 Felder und Glitzern [x, y], in Bildpunkten des Game Boy).
 
-Aufruf (Python 3 mit Pillow):  python build-badges-rb.py <pokered-checkout>
+Gelb (pret/pokeyellow, erkannt an RIVAL_STARTER_JOLTEON): eigene Gesichter der Arenaleiter (gfx/trainer_card/badges.png),
+eigene Trainer-Sprites und die Super-Game-Boy-Farben von Gelb (SuperPalettes; die Game-Boy-Color-Farben dahinter,
+CGBBasePalettes, färben Trainer grell rot-gelb – bewusst nicht genommen, damit Gelb wie Rot / Blau aussieht).
+Ausgabe: case-yellow.png, badge-yellow-<name>[-face].png, yellow/<klasse>.png, dazu yellow/jessie_james.png
+(JessieJamesPic, das Spiel zeigt es bei ROCKET ab Team $2a: home/trainers2.asm).
+
+Aufruf (Python 3 mit Pillow):  python build-badges-rb.py <pokered- oder pokeyellow-checkout> [ausgabe-ordner]
 """
 import os
 import re
@@ -22,7 +28,7 @@ import sys
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(os.path.dirname(HERE), 'sprites')
+OUT = os.path.join(os.path.dirname(HERE), 'sprites')     # oder das zweite Argument
 NAMES = ['boulder', 'cascade', 'thunder', 'rainbow', 'soul', 'marsh', 'volcano', 'earth']
 TOP = 9          # erste Bildschirmzeile (in Kacheln) des Ausschnitts
 ROWS = 9
@@ -32,11 +38,16 @@ def main():
     if len(sys.argv) < 2 or not os.path.exists(os.path.join(sys.argv[1], 'gfx/trainer_card/badges.png')):
         raise SystemExit(__doc__)
     src = sys.argv[1]
+    out_dir = os.path.abspath(sys.argv[2]) if len(sys.argv) > 2 else OUT
     read = lambda p: open(os.path.join(src, p), encoding='utf-8').read()
+    yellow = 'RIVAL_STARTER_JOLTEON' in read('constants/pokemon_constants.asm')
+    game = 'yellow' if yellow else 'rb'
+    badge_file = (lambda n: 'badge-yellow-%s.png' % n) if yellow else (lambda n: 'badge-%s.png' % n)
 
-    # Paletten: 4 Farben je Palette, 5 Bit je Kanal wie auf dem Super Game Boy
+    # Paletten: 4 Farben je Palette, 5 Bit je Kanal wie auf dem Super Game Boy (Gelb: nur der SGB-Teil der Datei)
+    pal_src = read('data/sgb/sgb_palettes.asm').split('CGBBasePalettes:')[0]
     pals = {}
-    for m in re.finditer(r'RGB ([\d, ]+);\s*(PAL_\w+)', read('data/sgb/sgb_palettes.asm')):
+    for m in re.finditer(r'RGB ([\d, ]+);\s*(PAL_\w+)', pal_src):
         v = [int(x) for x in m.group(1).split(',') if x.strip()]
         pals[m.group(2)] = [tuple((c << 3) | (c >> 2) for c in v[i:i + 3]) for i in range(0, 12, 3)]
     pal_set = re.search(r'PalPacket_TrainerCard:\s*PAL_SET ([\w, ]+)', read('data/sgb/sgb_packets.asm')).group(1)
@@ -97,8 +108,8 @@ def main():
     for y in range(ROWS):
         for x in range(20):
             paint(grid[y][x] or [[0] * 8] * 8, card_pals[0], case, x * 8, y * 8)
-    os.makedirs(OUT, exist_ok=True)
-    case.save(os.path.join(OUT, 'case-rb.png'), optimize=True)
+    os.makedirs(out_dir, exist_ok=True)
+    case.save(os.path.join(out_dir, 'case-%s.png' % game), optimize=True)
 
     # Gesichter und Orden: 2 × 2 Kacheln; Orden in den Paletten der Blöcke über ihren Kacheln (SGB)
     places = []
@@ -114,7 +125,7 @@ def main():
                         if x1 <= tx <= x2 and y1 <= ty <= y2:
                             pal = card_pals[p]
                 paint(faces[base + i], pal, im, i % 2 * 8, i // 2 * 8)
-            im.save(os.path.join(OUT, 'badge-%s%s.png' % (name, '-face' if kind else '')), optimize=True)
+            im.save(os.path.join(out_dir, badge_file(name + ('-face' if kind else ''))), optimize=True)
         x, y = cx * 8, (cy - TOP) * 8
         places.append(([x, y, 16, 16], [x - 8, y - 8]))
 
@@ -124,9 +135,12 @@ def main():
     pics = re.findall(r'^\s*pic_money (\w+),', read('data/trainers/pic_pointers_money.asm'), re.M)
     files = dict(re.findall(r'^(\w+)::\s*INCBIN "gfx/trainers/([\w.]+)\.pic"', read('gfx/pics.asm'), re.M))
     mew = pals['PAL_MEWMON']
-    os.makedirs(os.path.join(OUT, 'rb'), exist_ok=True)
+    os.makedirs(os.path.join(out_dir, game), exist_ok=True)
     count = 0
-    for cls, pic in zip(classes, pics):
+    pairs = list(zip(classes, pics))
+    if yellow:
+        pairs.append(('JESSIE_JAMES', 'JessieJamesPic'))
+    for cls, pic in pairs:
         f = files.get(pic)
         if not f or not os.path.exists(os.path.join(src, 'gfx/trainers', f + '.png')):
             continue
@@ -147,10 +161,10 @@ def main():
             for x in range(w):
                 if (x, y) not in bg:
                     out.putpixel((ox + x, oy + y), mew[idx[y][x]] + (255,))
-        out.save(os.path.join(OUT, 'rb', cls.lower() + '.png'), optimize=True)
+        out.save(os.path.join(out_dir, game, cls.lower() + '.png'), optimize=True)
         count += 1
 
-    print('Trainerpass 160 × %d, 8 Orden und Gesichter, %d Trainer-Sprites in %s' % (ROWS * 8, count, OUT))
+    print('%s: Trainerpass 160 × %d, 8 Orden und Gesichter, %d Trainer-Sprites in %s' % (game, ROWS * 8, count, out_dir))
     print('Orden [x, y, w, h] / Glitzern [x, y]:', places)
 
 

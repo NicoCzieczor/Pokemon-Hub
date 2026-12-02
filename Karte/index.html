@@ -53,19 +53,14 @@
 
 <main class="map-layout">
   <section class="map-card">
-    <div class="map-toolbar">
-      <div class="search-wrap">
-        <input id="map-search" type="search" autocomplete="off" spellcheck="false" placeholder="Ort, Pokémon, Item, TM oder Trainer suchen…" data-i18n-placeholder="searchPlaceholder">
-        <div id="search-results" class="search-results" hidden></div>
-      </div>
-      <div class="filter-chips" id="filter-chips">
-        <button type="button" class="chip" aria-pressed="false" data-kind="item"><i class="dot dot--item"></i><span data-i18n="fItem">Items</span> <b></b></button>
-        <button type="button" class="chip" aria-pressed="false" data-kind="hidden"><i class="dot dot--hidden"></i><span data-i18n="fHidden">Versteckt</span> <b></b></button>
-        <button type="button" class="chip" aria-pressed="false" data-kind="tm"><i class="dot dot--tm"></i><span data-i18n="fTm">TMs</span> <b></b></button>
-        <button type="button" class="chip" aria-pressed="false" data-kind="gift"><i class="dot dot--gift"></i><span data-i18n="fGift">Geschenke</span> <b></b></button>
-        <button type="button" class="chip" aria-pressed="false" data-kind="trainer"><i class="dot dot--trainer"></i><span data-i18n="fTrainer">Trainer</span> <b></b></button>
-        <button type="button" class="chip" aria-pressed="false" data-kind="entrance"><i class="dot dot--entrance"></i><span data-i18n="fEntrance">Eingänge</span> <b></b></button>
-      </div>
+    <!-- Filter bleiben über der Karte; Suche und Orte stehen im Seitenfenster -->
+    <div class="filter-chips" id="filter-chips">
+      <button type="button" class="chip" aria-pressed="false" data-kind="item"><i class="dot dot--item"></i><span data-i18n="fItem">Items</span> <b></b></button>
+      <button type="button" class="chip" aria-pressed="false" data-kind="hidden"><i class="dot dot--hidden"></i><span data-i18n="fHidden">Versteckt</span> <b></b></button>
+      <button type="button" class="chip" aria-pressed="false" data-kind="tm"><i class="dot dot--tm"></i><span data-i18n="fTm">TMs</span> <b></b></button>
+      <button type="button" class="chip" aria-pressed="false" data-kind="gift"><i class="dot dot--gift"></i><span data-i18n="fGift">Geschenke</span> <b></b></button>
+      <button type="button" class="chip" aria-pressed="false" data-kind="trainer"><i class="dot dot--trainer"></i><span data-i18n="fTrainer">Trainer</span> <b></b></button>
+      <button type="button" class="chip" aria-pressed="false" data-kind="entrance"><i class="dot dot--entrance"></i><span data-i18n="fEntrance">Eingänge</span> <b></b></button>
     </div>
     <div class="map-wrap">
       <div id="map"></div>
@@ -76,13 +71,26 @@
         <select id="interior-select" class="ib-select" aria-label="Bereich"></select>
       </div>
       <div id="map-loading" class="map-loading" data-i18n="loading">Karte wird geladen…</div>
+      <!-- Seitenfenster (drawer.js): Suche, Orte und Infos schieben sich über die Karte, die Karte steht für sich (der Griff hängt am Fenster und fährt mit) -->
+      <aside class="map-drawer" id="side">
+        <button type="button" class="drawer-handle" id="drawer-handle" aria-controls="drawer-body" aria-expanded="false">
+          <span class="dh-open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span id="drawer-handle-text">Orte · Suche</span></span><span class="dh-close" aria-hidden="true">›</span>
+        </button>
+        <div class="drawer-body" id="drawer-body">
+          <button type="button" class="drawer-grab" id="drawer-grab"></button>
+          <div class="map-toolbar">
+            <div class="search-wrap">
+              <input id="map-search" type="search" autocomplete="off" spellcheck="false" placeholder="Ort, Pokémon, Item, TM oder Trainer suchen…" data-i18n-placeholder="searchPlaceholder">
+              <div id="search-results" class="search-results" hidden></div>
+            </div>
+          </div>
+          <div id="side-content"></div>
+        </div>
+      </aside>
     </div>
     <p class="map-note" data-i18n="note">Karte aus den 3D-Modellen und Texturen von Platin gerendert, Positionen und Inhalte aus dem Spielcode (pret/pokeplatinum).</p>
   </section>
 
-  <aside class="side-card" id="side">
-    <div id="side-content"></div>
-  </aside>
 </main>
 
 </div>
@@ -98,6 +106,7 @@
 <script src="trainer-classes.js"></script>
 <script src="../scene.js"></script>
 <script src="sea.js"></script>
+<script src="drawer.js"></script>
 <script src="hoenn.js"></script>
 <script src="kanto.js"></script>
 <script src="app.js"></script>

@@ -109,10 +109,12 @@
     return Promise.all([
       script('Bosse/rando.js', function () { return !!root.Rando; }),
       script('SaveViewer/data-pt.js', function () { return !!root.PT_DATA; }),
-      fetch(BASE + 'Bosse/bosses.json').then(function (r) { return r.json(); })
+      fetch(BASE + 'Bosse/bosses.json').then(function (r) { return r.json(); }),
+      // Original-Lernlisten und -Entwicklungen (Konter-Finder): gemerkt wird nur, was die ROM anders hat
+      fetch(BASE + 'Bosse/counter-pt.json').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
     ]).then(function (r) {
-      var B = r[2];
-      return root.Rando.readRomFile(file, Object.keys(B.trainers).map(Number), B.fem, root.PT_DATA.personal);
+      var B = r[2], C = r[3];
+      return root.Rando.readRomFile(file, Object.keys(B.trainers).map(Number), B.fem, root.PT_DATA.personal, C && { learn: C.learn, evo: C.evo });
     }).then(function (res) {
       var state = Object.assign({ name: file.name, loadedAt: Date.now() }, res);
       return { state: state, saved: set(state) };

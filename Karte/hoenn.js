@@ -239,6 +239,7 @@
       scrollWheelZoom: false, smoothWheelZoom: true,   // stufenlos (smooth-wheel.js)
       attributionControl: false, preferCanvas: false, zoomControl: true
     });
+    if (window.KarteDrawer) window.KarteDrawer.attach(map);   // Seitenfenster: Kamerafahrten in den freien Teil
     if (TILES.sea) new SeaLayer({ pattern: TILES.sea, nativeZoom: NATIVE, minZoom: -3, maxZoom: NATIVE + 2 }).addTo(map);
     var pts = [];
     D.locations.forEach(function (l, li) { areasOf(li).forEach(function (r) { pts.push(ll(r[0], r[1] - r[4]), ll(r[2], r[3] - r[4])); }); });
@@ -271,7 +272,8 @@
         var only = ONLY[l.id];
         spots.push(L.circleMarker(ll(e[0], e[1] - e[2]), { renderer: renderer, radius: 6, color: '#3b2a00', weight: 1.5, fillColor: l.wild.length ? '#ffd23f' : '#e9e2c8', fillOpacity: 1, bubblingMouseEvents: false })
           .bindTooltip(function () { return esc(locName(l)); }, { direction: 'top', offset: [0, -6], className: 'map-tip' })
-          .on('click', function () { tab = 'wild'; select(li, { fromMap: true }); }));
+          // Ort als Markierung: wie ein Tipp auf die Karte (derselbe Ort nochmal schiebt das Seitenfenster zu)
+          .on('click', function () { if (window.KarteDrawer) window.KarteDrawer.tap(); tab = 'wild'; select(li, { fromMap: true }); }));
         spots[spots.length - 1].only = only;
       });
     });
@@ -460,10 +462,6 @@
     renderLocation(opts && opts.focus);
     drawSelection();
     if (!(opts && opts.fromMap)) flyTo(li);
-    // Handy: Die Details stehen unter der Karte – nach einer Wahl über Suche oder Verzeichnis dorthin rollen
-    if (!(opts && (opts.fromMap || opts.quiet)) && matchMedia('(max-width: 900px)').matches) {
-      $('side').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-    }
   }
   var posBtn = function (x, z, lift) {
     if (x == null) return '<span class="area">' + esc(tx().inside) + '</span>';

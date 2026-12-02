@@ -10,7 +10,12 @@ import { ROOT, check, failed } from './harness.mjs';
 
 const SRC = ROOT;
 const COPY = fs.mkdtempSync(path.join(os.tmpdir(), 'pokehub-swtest-'));
-fs.cpSync(SRC, COPY, { recursive: true, filter: s => !/[\\/](\.git|node_modules)([\\/]|$)|[\\/]tiles[\\/](\d+|in)([\\/]|$)/.test(s) });
+// Ohne die vielen Kartenkacheln – nur die erste (Karte/tiles/0/0_0.webp), die legt der Service Worker vorab ab
+fs.cpSync(SRC, COPY, { recursive: true, filter: s => {
+  if (/[\\/](\.git|node_modules)([\\/]|$)/.test(s)) return false;
+  const m = /[\\/]tiles[\\/](\d+|in)([\\/].*)?$/.exec(s);
+  return !m || (m[1] === '0' && (!m[2] || /^[\\/]0_0\.webp$/.test(m[2])));
+} });
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp' };
 const server = http.createServer((req, res) => {

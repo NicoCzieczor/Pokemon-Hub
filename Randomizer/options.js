@@ -1,5 +1,5 @@
 /*
- * Alle Randomizer-Einstellungen, die es für Platin und für Omega Rubin / Alpha Saphir gibt – aufgeteilt in
+ * Alle Randomizer-Einstellungen, die es für Platin, HeartGold / SoulSilver und Omega Rubin / Alpha Saphir gibt – aufgeteilt in
  * dieselben Reiter wie im Universal Pokémon Randomizer ZX 4.6.1, aber mit einfachen Texten.
  *
  * Jede Option kennt ihren Platz in der .rnqs-Datei (Feldarten aus rnqs.js; Bytes/Bits laut
@@ -8,11 +8,14 @@
  * Wird sie unbedienbar, wird sie wie dort abgewählt (außer bei „keep“).
  *
  * Was es je Spiel gibt (NewRandomizerGUI.romLoaded, miscTweaksAvailable der Gen-4- bzw. Gen-6-ROM):
- *   games: ['pt'] / ['oras']   Option (oder Radio-Auswahl) nur in diesem Spiel – im anderen wird sie abgewählt
+ *   games: ['pt'] / ['pt', 'hgss'] / ['hgss'] / ['oras']
+ *                              Option (oder Radio-Auswahl) nur in diesen Spielen – in den anderen wird sie abgewählt.
+ *                              HG/SS hat (Gen4RomHandler) alles von Platin außer der Zerrwelt, dazu Begegnungen
+ *                              je Tageszeit; die Musik-Korrektur gibt es dort in jeder Sprache.
  *   show(ctx)                  nur ausblenden, z. B. Kniffe nur für bestimmte Sprachfassungen (der Randomizer
  *                              lässt sie dort ohnehin weg)
  *   l / h / opts               dürfen Funktionen von ctx sein (Texte und Auswahllisten je Spiel)
- * ctx = { game: 'pt' | 'oras', english, code, romName } – kommt aus der geladenen ROM (app.js).
+ * ctx = { game: 'pt' | 'hgss' | 'oras', english, code, romName } – kommt aus der geladenen ROM (app.js).
  *
  * Ausgangspunkt ist immer blank(): nichts gewählt, alles „Unverändert“.
  */
@@ -33,15 +36,17 @@
   const movesRandom = s => s.movesetsMod === 'RANDOM_PREFER_SAME_TYPE' || s.movesetsMod === 'COMPLETELY_RANDOM';
   const trainers = s => s.trainersMod !== 'UNCHANGED';
   const english = ctx => ctx.english;   // manche Kniffe gibt es bei Platin nur für die englische ROM
-  const PT = ['pt'], ORAS = ['oras'];
+  const PT = ['pt'], GEN4 = ['pt', 'hgss'], HGSS = ['hgss'], ORAS = ['oras'];
   const oras = ctx => ctx.game === 'oras';
-  // Texte je Spiel
-  const G = (pt, or) => ctx => (oras(ctx) ? or : pt);
+  const hgss = ctx => ctx.game === 'hgss';
+  // Texte je Spiel (ohne eigenen HG/SS-Text gilt der von Platin)
+  const G = (pt, or, hg) => ctx => (oras(ctx) ? or : hgss(ctx) && hg ? hg : pt);
 
   // Je Spiel: Pokémon in der Starter-Liste, Original-Starter, erste Generation der „neuere Spiele“-Listen,
   // Name der ROM im Randomizer (steht in der .rnqs-Datei)
   const GAMES = {
     pt: { species: 493, starters: [387, 390, 393], statsGen: 6, movesGen: 5, romName: 'Pokemon Platinum (G)' },
+    hgss: { species: 493, starters: [152, 155, 158], statsGen: 6, movesGen: 5, romName: 'Pokemon HeartGold (G)' },
     oras: { species: 721, starters: [252, 255, 258], statsGen: 7, movesGen: 7, romName: 'Pokemon Omega Ruby' }
   };
   const game = ctx => GAMES[ctx && ctx.game] || GAMES.pt;
@@ -196,7 +201,8 @@
           t: T('Starter', 'Starters'),
           items: [
             { k: 'startersMod', type: 'radio', f: one(['UNCHANGED', 'CUSTOM', 'COMPLETELY_RANDOM', 'RANDOM_WITH_TWO_EVOLUTIONS'], [[4, 2], [4, 0], [4, 1], [4, 3]]), opts: [
-              { v: 'UNCHANGED', l: G(T('Unverändert (Chelast, Panflam, Plinfa)', 'Unchanged (Turtwig, Chimchar, Piplup)'), T('Unverändert (Geckarbor, Flemmli, Hydropi)', 'Unchanged (Treecko, Torchic, Mudkip)')) },
+              { v: 'UNCHANGED', l: G(T('Unverändert (Chelast, Panflam, Plinfa)', 'Unchanged (Turtwig, Chimchar, Piplup)'), T('Unverändert (Geckarbor, Flemmli, Hydropi)', 'Unchanged (Treecko, Torchic, Mudkip)'),
+                T('Unverändert (Endivie, Feurigel, Karnimani)', 'Unchanged (Chikorita, Cyndaquil, Totodile)')) },
               { v: 'CUSTOM', l: T('Selbst aussuchen', 'Custom') },
               { v: 'COMPLETELY_RANDOM', l: COMPLETELY },
               { v: 'RANDOM_WITH_TWO_EVOLUTIONS', l: T('Zufällig mit zwei Entwicklungen', 'Random (with two evolutions)'), h: T('Wie echte Starter: drei Stufen.', 'Like real starters: three stages.'), on: s => !evl(s), alt: 'COMPLETELY_RANDOM' }
@@ -210,7 +216,8 @@
         {
           t: T('Legendäre & Geschenk-Pokémon', 'Static Pokémon'),
           h: G(T('Feste Begegnungen wie Giratina oder Geschenke wie Evoli.', 'Fixed encounters like Giratina or gifts like Eevee.'),
-            T('Feste Begegnungen wie Groudon, Kyogre und Rayquaza oder Geschenke wie Formeo.', 'Fixed encounters like Groudon, Kyogre and Rayquaza or gifts like Castform.')),
+            T('Feste Begegnungen wie Groudon, Kyogre und Rayquaza oder Geschenke wie Formeo.', 'Fixed encounters like Groudon, Kyogre and Rayquaza or gifts like Castform.'),
+            T('Feste Begegnungen wie Ho-Oh, Lugia und Garados oder Geschenke wie das Togepi-Ei.', 'Fixed encounters like Ho-Oh, Lugia and Gyarados or gifts like the Togepi egg.')),
           items: [
             { k: 'staticPokemonMod', type: 'radio', f: one(['UNCHANGED', 'RANDOM_MATCHING', 'COMPLETELY_RANDOM', 'SIMILAR_STRENGTH'], [[17, 0], [17, 1], [17, 2], [17, 3]]), opts: [
               { v: 'UNCHANGED', l: UNCHANGED },
@@ -226,7 +233,7 @@
             { k: 'swapStaticMegaEvos', type: 'check', f: bit(17, 7), games: ORAS, on: s => s.staticPokemonMod !== 'UNCHANGED',
               l: T('Mega-fähige gegen Mega-fähige tauschen', 'Swap Mega Evolvables'),
               h: T('Latios/Latias werden durch ein anderes Pokémon mit Mega-Entwicklung ersetzt.', 'Latios/Latias are replaced by another Pokémon that can Mega Evolve.') },
-            { k: 'correctStaticMusic', type: 'check', f: bit(25, 5), games: PT, on: s => s.staticPokemonMod !== 'UNCHANGED', show: english,
+            { k: 'correctStaticMusic', type: 'check', f: bit(25, 5), games: GEN4, on: s => s.staticPokemonMod !== 'UNCHANGED', show: ctx => hgss(ctx) || ctx.english,
               l: T('Passende Kampfmusik', 'Fix music') },
             { k: 'staticLevelModified', type: 'check', f: bit(47, 7), l: CHANGE_LEVELS, subs: [levelSub('staticLevelModifier', level(47))] }
           ]
@@ -388,6 +395,10 @@
           items: [
             { k: 'blockWildLegendaries', type: 'check', f: bit(16, 1), on: s => s.wildPokemonMod !== 'UNCHANGED', l: T('Keine legendären Pokémon', 'Don\'t use legendaries') },
             { k: 'allowWildAltFormes', type: 'check', f: bit(39, 7), games: ORAS, on: s => s.wildPokemonMod !== 'UNCHANGED', l: ALT_FORMES, h: ALT_FORMES_H },
+            { k: 'useTimeBasedEncounters', type: 'check', f: bit(15, 7), games: HGSS, on: s => s.wildPokemonMod !== 'UNCHANGED',
+              l: T('Morgens, tags und nachts eigene Pokémon', 'Use time based encounters'),
+              h: T('Jede Tageszeit wird für sich gewürfelt – wie im Original gibt es nachts andere Pokémon. Ohne Haken gilt überall dieselbe Liste.',
+                'Each time of day is randomized on its own – like the original, there are other Pokémon at night. Unchecked, one list is used for all.') },
             { k: 'useMinimumCatchRate', type: 'check', f: bit(16, 0), l: T('Leichter fangen', 'Minimum catch rate'),
               h: T('Stufe 4: etwa jeder dritte Ball trifft. Stufe 5: jedes Pokémon wird sicher gefangen.', 'Level 4: about every third ball works. Level 5: every Pokémon is caught for sure.'),
               subs: [{ k: 'minimumCatchRateLevel', f: num(50, 0x38, 3, 1), type: 'select', reset: 1, opts: [1, 2, 3, 4, 5].map(v => ({ v: v, l: T('Stufe ' + v, 'Level ' + v) })) }] },
@@ -469,11 +480,11 @@
           items: [
             // Platin: nur die englische ROM hat den Schnelltext-Patch, die japanische keinen für den Nationaldex
             { k: 'tweak.fastestText', type: 'check', f: tweak(3), show: ctx => oras(ctx) || ctx.english, l: T('Schnellster Text', 'Fastest text') },
-            { k: 'tweak.runWithoutRunningShoes', type: 'check', f: tweak(18), games: PT, l: T('Rennen schon vor den Turnschuhen', 'Run without running shoes') },
-            { k: 'tweak.fasterHpAndExpBars', type: 'check', f: tweak(19), games: PT, l: T('Schnellere KP- und EP-Balken', 'Faster HP and EXP bars') },
+            { k: 'tweak.runWithoutRunningShoes', type: 'check', f: tweak(18), games: GEN4, l: T('Rennen schon vor den Turnschuhen', 'Run without running shoes') },
+            { k: 'tweak.fasterHpAndExpBars', type: 'check', f: tweak(19), games: GEN4, l: T('Schnellere KP- und EP-Balken', 'Faster HP and EXP bars') },
             { k: 'tweak.fastDistortionWorld', type: 'check', f: tweak(20), games: PT, l: T('Zerrwelt abkürzen', 'Fast Distortion World'), h: T('Bringt dich direkt zum Kampf gegen Zyrus.', 'Takes you straight to the fight against Cyrus.') },
-            { k: 'tweak.nationalDex', type: 'check', f: tweak(7), show: ctx => oras(ctx) || ctx.code !== 'CPUJ', l: T('Nationaler Pokédex von Anfang an', 'National Dex at start') },
-            { k: 'tweak.lowerCaseNames', type: 'check', f: tweak(10), games: PT, l: T('Pokémon-Namen nicht in GROSSBUCHSTABEN', 'Lower case Pokémon names') },
+            { k: 'tweak.nationalDex', type: 'check', f: tweak(7), show: ctx => ctx.game !== 'pt' || ctx.code !== 'CPUJ', l: T('Nationaler Pokédex von Anfang an', 'National Dex at start') },
+            { k: 'tweak.lowerCaseNames', type: 'check', f: tweak(10), games: GEN4, l: T('Pokémon-Namen nicht in GROSSBUCHSTABEN', 'Lower case Pokémon names') },
             { k: 'tweak.retainAltFormes', type: 'check', f: tweak(17), games: ORAS, l: T('Formen bleiben nach dem Neustart erhalten', 'Don\'t revert temporary alt formes'),
               h: T('Sonst fallen z. B. Mega-Entwicklungen und Protomorphosen im Team beim Neustart des Spiels auf die Grundform zurück.', 'Otherwise e.g. Mega Evolutions and Primal Reversions in your party revert to their base forme when the game is reset.') }
           ]
@@ -481,9 +492,9 @@
         {
           t: T('Spiel-Änderungen', 'Game changes'),
           items: [
-            { k: 'tweak.updateRotomFormeTyping', type: 'check', f: tweak(21), games: PT, l: T('Rotom-Formen mit neuen Typen', 'Update Rotom appliance typings'), h: T('z. B. wird Wasch-Rotom Elektro/Wasser.', 'e.g. Wash Rotom becomes Electric/Water.') },
-            { k: 'tweak.typeEffectiveness', type: 'check', f: tweak(8), games: PT, l: T('Typen-Tabelle wie in neueren Spielen', 'Update type effectiveness'), h: T('z. B. ist Stahl nicht mehr resistent gegen Geist und Unlicht.', 'e.g. Steel no longer resists Ghost and Dark.') },
-            { k: 'tweak.catchingTutorial', type: 'check', f: tweak(11), games: PT, l: T('Fang-Vorführung mit zufälligem Pokémon', 'Randomize catching tutorial') },
+            { k: 'tweak.updateRotomFormeTyping', type: 'check', f: tweak(21), games: GEN4, l: T('Rotom-Formen mit neuen Typen', 'Update Rotom appliance typings'), h: T('z. B. wird Wasch-Rotom Elektro/Wasser.', 'e.g. Wash Rotom becomes Electric/Water.') },
+            { k: 'tweak.typeEffectiveness', type: 'check', f: tweak(8), games: GEN4, l: T('Typen-Tabelle wie in neueren Spielen', 'Update type effectiveness'), h: T('z. B. ist Stahl nicht mehr resistent gegen Geist und Unlicht.', 'e.g. Steel no longer resists Ghost and Dark.') },
+            { k: 'tweak.catchingTutorial', type: 'check', f: tweak(11), games: GEN4, l: T('Fang-Vorführung mit zufälligem Pokémon', 'Randomize catching tutorial') },
             { k: 'tweak.luckyEgg', type: 'check', f: tweak(12), l: T('Kein Glücks-Ei als zufälliges Item', 'Ban Lucky Egg') }
           ]
         },

@@ -5,7 +5,9 @@
  *   poketool/trainer/trdata.narc   Trainer (Klasse, Items, Doppelkampf, Format der Pokémon)
  *   poketool/trainer/trpoke.narc   Pokémon der Trainer (DV-Stufe, Level, Art, Item, Attacken)
  *   poketool/personal/pl_personal.narc   Basiswerte, Typen, Fähigkeiten (falls der Randomizer sie ändert)
- *   poketool/personal/wotbl.narc   Level-Attacken (für Pokémon ohne eigene Attacken)
+ *   poketool/personal/wotbl.narc   Level-Attacken (für Pokémon ohne eigene Attacken; Konter-Finder)
+ *   poketool/personal/evo.narc     Entwicklungen (Konter-Finder; der Randomizer ändert sie z. B. mit
+ *                                  „Entwicklungen leichter“ oder „unmögliche Entwicklungen ändern“)
  *   overlay_0078                   die drei Starter
  *   fielddata/encountdata/pl_enc_data.narc   wilde Pokémon je Gebiet (Reihenfolge wie encounters.order bei pret)
  *
@@ -18,6 +20,9 @@
  * Ergebnis im Format von bosses.json: p = [[art, form, level, item, attacken[], wesen, fähigkeit, dvs]],
  * dvs als Zahl (alle gleich) oder als Liste [KP, Ang, Vert, Init, SpAng, SpVert].
  * wild: je Encounter-Tabelle (siehe readWild) oder null, wenn die Datei fehlt.
+ * learn / evo: nur die Arten, deren Level-Attacken bzw. Entwicklungen anders sind als im Original (base, aus
+ * Bosse/counter-pt.json) – ohne base null. Format wie dort: learn[art] = [[level, attacke], …],
+ * evo[art] = [[methode, wert, ziel], …] (Methoden wie pret/pokeplatinum EVO_*, z. B. 4 = Level).
  */
 (function (root, factory) {
   var api = factory();
@@ -34,6 +39,7 @@
     trpoke: 'poketool/trainer/trpoke.narc',
     personal: 'poketool/personal/pl_personal.narc',
     learnsets: 'poketool/personal/wotbl.narc',
+    evolutions: 'poketool/personal/evo.narc',
     encounters: 'fielddata/encountdata/pl_enc_data.narc'
   };
 
@@ -174,6 +180,26 @@
     });
   }
 
+  // Je Art bis zu 7 Einträge zu 6 Byte: Methode, Wert (Level, Item, Attacke …), Ziel-Art; Methode 0 = leer
+  function evolutionsFrom(entries) {
+    return entries.map(function (e) {
+      var out = [];
+      for (var o = 0; o + 5 < e.length; o += 6) {
+        var m = u16(e, o);
+        if (m) out.push([m, u16(e, o + 2), u16(e, o + 4)]);
+      }
+      return out;
+    });
+  }
+  // Nur die Einträge, die anders sind als in base (Liste je Art) → { art: liste }
+  function changedFrom(list, base) {
+    var out = {};
+    list.forEach(function (x, i) {
+      if (JSON.stringify(x) !== JSON.stringify(base[i] || [])) out[i] = x;
+    });
+    return out;
+  }
+
   // Wie Pokemon_SetDefaultMoves: Level-Attacken der Reihe nach, bei vier bekannten fliegt die älteste raus
   function defaultMoves(learnset, level) {
     var known = [];
@@ -226,14 +252,16 @@
 
   /*
    * read(start, end) → Promise<Uint8Array> (Bereich der ROM-Datei)
-   * ids: Trainer-Nummern, femaleClasses: Klassen-Nummern weiblicher Trainer, basePersonal: PT_DATA.personal
+   * ids: Trainer-Nummern, femaleClasses: Klassen-Nummern weiblicher Trainer, basePersonal: PT_DATA.personal,
+   * base: { learn, evo } des Originals (Bosse/counter-pt.json) oder nichts
    */
-  function readRom(read, ids, femaleClasses, basePersonal) {
+  function readRom(read, ids, femaleClasses, basePersonal, base) {
     var fem = new Set(femaleClasses);
     return readFs(read).then(function (fs) {
       return Promise.all([fs.file(FILES.trdata), fs.file(FILES.trpoke), fs.file(FILES.personal), fs.file(FILES.learnsets),
         fs.overlay(STARTER_OVERLAY).catch(function () { return null; }),
-        fs.file(FILES.encounters).catch(function () { return null; })])
+        fs.file(FILES.encounters).catch(function () { return null; }),
+        base ? fs.file(FILES.evolutions).catch(function () { return null; }) : null])
         .then(function (r) {
           var trdata = narc(r[0]), trpoke = narc(r[1]);
           var personal = personalFrom(narc(r[2]), basePersonal);
@@ -267,8 +295,23 @@
           }
           var wild = null;
           try { wild = r[5] ? readWild(narc(r[5])) : null; } catch (e) { wild = null; }   // ohne wilde Pokémon geht der Rest trotzdem
-          return { code: fs.code, trainers: trainers, personal: changed, starters: starters, wild: wild };
+          // Konter-Finder: Level-Attacken und Entwicklungen, soweit anders als im Original
+          var learn = null, evo = null;
+          if (base && base.learn && base.evo) {
+            learn = changedFrom(learnsets, base.learn);
+            try { evo = r[6] ? changedFrom(evolutionsFrom(narc(r[6])), base.evo) : null; } catch (e) { evo = null; }
+          }
+          return { code: fs.code, trainers: trainers, personal: changed, starters: starters, wild: wild, learn: learn, evo: evo };
         });
+    });
+  }
+
+  // Alle Tabellen für den Konter-Finder aus einer ROM (tools/build-counter-pt.js baut daraus counter-pt.json)
+  function readTables(read) {
+    return readFs(read).then(function (fs) {
+      return Promise.all([fs.file(FILES.encounters), fs.file(FILES.learnsets), fs.file(FILES.evolutions)]).then(function (r) {
+        return { code: fs.code, wild: readWild(narc(r[0])), learn: learnsetsFrom(narc(r[1])), evo: evolutionsFrom(narc(r[2])) };
+      });
     });
   }
 
@@ -278,10 +321,10 @@
   function blobReader(blob) {
     return function (s, e) { return blob.slice(s, e).arrayBuffer().then(function (b) { return new Uint8Array(b); }); };
   }
-  function readRomFile(blob, ids, femaleClasses, basePersonal) {
+  function readRomFile(blob, ids, femaleClasses, basePersonal, base) {
     var worker = null;
     try { if (SELF_URL && typeof Worker === 'function') worker = new Worker(SELF_URL); } catch (e) { worker = null; }
-    if (!worker) return readRom(blobReader(blob), ids, femaleClasses, basePersonal);
+    if (!worker) return readRom(blobReader(blob), ids, femaleClasses, basePersonal, base);
     return new Promise(function (resolve, reject) {
       var timer = setTimeout(function () { worker.terminate(); reject(new Error('timeout')); }, TIMEOUT);
       function done() { clearTimeout(timer); worker.terminate(); }
@@ -294,9 +337,9 @@
         // Worker ließ sich nicht starten (z. B. Skript nicht ladbar) → im Hauptthread versuchen
         e.preventDefault();
         done();
-        readRom(blobReader(blob), ids, femaleClasses, basePersonal).then(resolve, reject);
+        readRom(blobReader(blob), ids, femaleClasses, basePersonal, base).then(resolve, reject);
       };
-      worker.postMessage({ blob: blob, ids: ids, femaleClasses: femaleClasses, basePersonal: basePersonal });
+      worker.postMessage({ blob: blob, ids: ids, femaleClasses: femaleClasses, basePersonal: basePersonal, base: base || null });
     });
   }
 
@@ -304,11 +347,12 @@
   if (typeof WorkerGlobalScope !== 'undefined' && typeof self !== 'undefined' && self instanceof WorkerGlobalScope) {
     self.onmessage = function (e) {
       var d = e.data;
-      readRom(blobReader(d.blob), d.ids, d.femaleClasses, d.basePersonal).then(
+      readRom(blobReader(d.blob), d.ids, d.femaleClasses, d.basePersonal, d.base).then(
         function (result) { self.postMessage({ result: result }); },
         function (err) { self.postMessage({ error: (err && err.message) || 'error' }); });
     };
   }
 
-  return { readRom: readRom, readRomFile: readRomFile, _internal: { narc: narc, defaultMoves: defaultMoves, Lcrng: Lcrng, readWild: readWild } };
+  return { readRom: readRom, readRomFile: readRomFile, readTables: readTables,
+    _internal: { narc: narc, defaultMoves: defaultMoves, Lcrng: Lcrng, readWild: readWild, evolutionsFrom: evolutionsFrom, changedFrom: changedFrom } };
 });

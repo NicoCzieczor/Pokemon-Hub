@@ -260,7 +260,10 @@
   var HUB_KEYS = ['hub-lang', 'hub-theme', 'hub-gen', 'dc-gen',
     'pokemon-run-dashboard-state', 'pokemon-run-dashboard-runs', 'nuzlocke-custom-rules',
     'pokemon-team-builder-state', 'pokemon-duo-nuzlocke-state', 'pokemon-trio-nuzlocke-state',
-    'rando-settings', 'bosse-rando', 'bosse-starter', 'bosse-save', 'saveviewer-duo-p1', 'hub-lcp-game', 'catchrate-game', 'bosse-manual-team', 'hub-active-game'];
+    'rando-settings', 'rando-settings-hgss', 'rando-settings-oras', 'rando-history', 'bosse-rando', 'bosse-starter', 'bosse-save', 'saveviewer-duo-p1', 'hub-lcp-game', 'catchrate-game', 'bosse-manual-team', 'hub-active-game',
+    // Boss-Planer je Spiel: Starter bzw. Evoli des Rivalen, eigenes Team, Edition (ORAS)
+    'bosse-starter-oras', 'bosse-starter-rb', 'bosse-starter-yellow', 'bosse-manual-team-oras', 'bosse-manual-team-rb',
+    'bosse-manual-team-yellow', 'bosse-oras-version'];
   var HUB_PREFIXES = ['bosse-team:', 'saveviewer-links-', 'saveviewer-fixes-', 'saveviewer-grave-'];
   var MAX_SAVE_BYTES = 4 * 1024 * 1024;
   var TEXT = {
@@ -308,7 +311,7 @@
     if (k === 'hub-lang') return v === 'de' || v === 'en';
     if (k === 'hub-theme') return THEMES.indexOf(v) >= 0;
     if (k === 'hub-gen' || k === 'dc-gen' || k === 'bosse-save' || k.indexOf('saveviewer-grave-') === 0) return /^-?\d{1,4}$/.test(v);
-    if (k === 'bosse-starter' || k === 'saveviewer-duo-p1' || k === 'hub-lcp-game' || k === 'catchrate-game' || k === 'hub-active-game') return v.length <= 64;
+    if (k === 'bosse-starter' || k.indexOf('bosse-starter-') === 0 || k === 'bosse-oras-version' || k === 'saveviewer-duo-p1' || k === 'hub-lcp-game' || k === 'catchrate-game' || k === 'hub-active-game') return v.length <= 64;
     try { var j = JSON.parse(v); return j !== null && typeof j === 'object'; } catch (e) { return false; }
   }
 
@@ -557,6 +560,7 @@
     var row = gameRow(currentGame());
     document.dispatchEvent(new CustomEvent('hubgamechange', { detail: { game: row ? row[0] : null, gen: row ? row[1] : (+lsGet('hub-gen') || null) } }));
     updateGameChips();
+    labelToolNav();                      // Tab-Titel: Seiten wie der Boss-Planer wechseln das Spiel ohne Neuladen
   }
   function setGame(k) {
     var row = gameRow(k);
@@ -713,10 +717,12 @@
     Bosse: ['Boss-Planer (Omega Rubin / Alpha Saphir)', 'Boss Planner (Omega Ruby / Alpha Sapphire)']
   };
   var PAGE_TITLES_KANTO = {
-    Karte: ['Karte Kanto (Rot / Blau)', 'Kanto Map (Red / Blue)']
+    Karte: ['Karte Kanto (Rot / Blau)', 'Kanto Map (Red / Blue)'],
+    Bosse: ['Boss-Planer (Rot / Blau)', 'Boss Planner (Red / Blue)']
   };
   var PAGE_TITLES_YELLOW = {
-    Karte: ['Karte Kanto (Gelb)', 'Kanto Map (Yellow)']
+    Karte: ['Karte Kanto (Gelb)', 'Kanto Map (Yellow)'],
+    Bosse: ['Boss-Planer (Gelb)', 'Boss Planner (Yellow)']
   };
   var PAGE_TITLES_GS = {
     Karte: ['Karte Johto & Kanto (Gold / Silber)', 'Johto & Kanto Map (Gold / Silver)']

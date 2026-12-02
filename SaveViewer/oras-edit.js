@@ -1,5 +1,6 @@
 /*
- * oras-edit.js – Pokémon und Geld in einem Spielstand von Omega Rubin / Alpha Saphir ändern (für den Save-Editor).
+ * oras-edit.js – Pokémon und Geld in einem Spielstand von Omega Rubin / Alpha Saphir oder X / Y ändern (für den
+ * Save-Editor). Die Positionen kommen je Spiel aus OrasSave.layoutOf.
  *
  * Gegenstück zu pt-edit.js mit derselben Schnittstelle. Ein Pokémon wird entschlüsselt (OrasSave.decryptPK6),
  * geändert, wieder verschlüsselt und an dieselbe Stelle geschrieben; danach bekommt sein Block eine neue
@@ -20,7 +21,10 @@
   var MAX_MONEY = 9999999;
   var MAX_COINS = 0;
   var MAX_FRIENDSHIP = 255;
-  var L = OrasSave.LAYOUT;
+  var NOT_SAVE = 'Kein Spielstand von Omega Rubin / Alpha Saphir oder X / Y';
+  // Positionen des Spiels, zu dem die Datei gehört (ORAS oder X/Y)
+  function lay(b) { return OrasSave.layoutOf(b) || OrasSave.LAYOUT; }
+  var L = OrasSave.LAYOUT;         // Größen der Pokémon (in beiden Spielen gleich)
 
   function u16(b, o) { return b[o] | (b[o + 1] << 8); }
   function u32(b, o) { return (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0; }
@@ -30,9 +34,9 @@
   function copyOf(buffer) { return new Uint8Array(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer)); }
 
   function place(b, where) {
-    var off, size;
-    if (where.area === 'party') { off = L.party + where.slot * L.sizeParty; size = L.sizeParty; }
-    else if (where.area === 'box') { off = L.box + (where.box * L.boxSlots + where.slot) * L.sizeStored; size = L.sizeStored; }
+    var off, size, G = lay(b);
+    if (where.area === 'party') { off = G.party + where.slot * L.sizeParty; size = L.sizeParty; }
+    else if (where.area === 'box') { off = G.box + (where.box * L.boxSlots + where.slot) * L.sizeStored; size = L.sizeStored; }
     else return null;
     var block = OrasSave.blockAt(b, off);
     return block && { block: block, offset: off, size: size };
@@ -49,7 +53,7 @@
   function editMon(buffer, where, fn) {
     var copy = copyOf(buffer);
     var p = place(copy, where);
-    if (!p) throw new Error('Kein Spielstand von Omega Rubin / Alpha Saphir');
+    if (!p) throw new Error(NOT_SAVE);
     if (!p.block.valid) throw new Error('Dieser Teil des Spielstands ist beschädigt');
     var r = OrasSave.decryptPK6(copy, p.offset, p.size);
     if (!r || !r.checksumOk) throw new Error('Pokémon nicht lesbar');
@@ -81,9 +85,9 @@
   }
 
   function setMoney(buffer, v) {
-    var copy = copyOf(buffer), at = L.misc + 0x08;
+    var copy = copyOf(buffer), at = lay(copy).misc + 0x08;
     var block = OrasSave.blockAt(copy, at);
-    if (!block) throw new Error('Kein Spielstand von Omega Rubin / Alpha Saphir');
+    if (!block) throw new Error(NOT_SAVE);
     if (!block.valid) throw new Error('Dieser Teil des Spielstands ist beschädigt');
     w32(copy, at, Math.max(0, Math.min(MAX_MONEY, Math.round(v))));
     OrasSave.writeChecksum(copy, block);
@@ -117,19 +121,19 @@
   var hasMail = function (d) { var it = u16(d, 0x0A); return it >= MAIL_FIRST && it <= MAIL_LAST; };
 
   function openSlots(buffer, party, box) {
-    var copy = copyOf(buffer);
-    var g = OrasSave.blockAt(copy, L.party), s = OrasSave.blockAt(copy, L.box);
-    if (!g || !s) throw new Error('Kein Spielstand von Omega Rubin / Alpha Saphir');
+    var copy = copyOf(buffer), G = lay(copy);
+    var g = OrasSave.blockAt(copy, G.party), s = OrasSave.blockAt(copy, G.box);
+    if (!g || !s) throw new Error(NOT_SAVE);
     if ((party && !g.valid) || (box && !s.valid)) throw fail('broken', 'Dieser Teil des Spielstands ist beschädigt');
     var team = [];
-    for (var i = 0; party && i < Math.min(copy[L.partyCount], 6); i++) {
-      var r = OrasSave.decryptPK6(copy, L.party + i * L.sizeParty, L.sizeParty);
+    for (var i = 0; party && i < Math.min(copy[G.partyCount], 6); i++) {
+      var r = OrasSave.decryptPK6(copy, G.party + i * L.sizeParty, L.sizeParty);
       if (!r || !r.checksumOk || !u16(r.data, 0x08)) throw fail('broken', 'Ein Team-Pokémon ist nicht lesbar');
       team.push(r.data);
     }
-    var boxOff = function (w) { return L.box + (w.box * L.boxSlots + w.slot) * L.sizeStored; };
+    var boxOff = function (w) { return G.box + (w.box * L.boxSlots + w.slot) * L.sizeStored; };
     return {
-      copy: copy, team: team,
+      copy: copy, team: team, layout: G,
       read: function (w) {
         var r = OrasSave.decryptPK6(copy, boxOff(w), L.sizeStored);
         if (r && !r.checksumOk) throw fail('broken', 'Ein Box-Pokémon ist nicht lesbar');
@@ -139,8 +143,8 @@
       commit: function (keepRule) {
         if (party) {
           if (!keepRule && !team.some(canBattle)) throw fail('last', 'Kein kampffähiges Pokémon im Team');
-          for (var k = 0; k < 6; k++) copy.set(k < team.length ? OrasSave.encryptPK6(team[k]) : blank(L.sizeParty), L.party + k * L.sizeParty);
-          copy[L.partyCount] = team.length;
+          for (var k = 0; k < 6; k++) copy.set(k < team.length ? OrasSave.encryptPK6(team[k]) : blank(L.sizeParty), G.party + k * L.sizeParty);
+          copy[G.partyCount] = team.length;
           OrasSave.writeChecksum(copy, g);
         }
         if (box) OrasSave.writeChecksum(copy, s);
@@ -207,9 +211,9 @@
   var LANG_KEY = { 5: 'de' };
   function createMon(buffer, opts, D) {
     var b = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
-    if (!OrasSave.detect(b)) throw new Error('Kein Spielstand von Omega Rubin / Alpha Saphir');
-    var rand = opts.rand || Math.random, T = L.trainer;
-    var tid = u16(b, T), sid = u16(b, T + 2), version = b[T + 4] || 27, otGender = b[T + 5] & 1, language = b[T + 0x2D] || 5;
+    if (!OrasSave.detect(b)) throw new Error(NOT_SAVE);
+    var G = lay(b), rand = opts.rand || Math.random, T = G.trainer;
+    var tid = u16(b, T), sid = u16(b, T + 2), version = b[T + 4] || (G.game === 'xy' ? 24 : 27), otGender = b[T + 5] & 1, language = b[T + 0x2D] || 5;
     var species = opts.species, level = Math.max(1, Math.min(100, Math.round(opts.level) || 1));
     var p = OrasSave.personalEntry(D, species, 0);
     if (!p || species < 1 || species > D.speciesCount) throw new Error('Unbekannte Art');
@@ -257,7 +261,7 @@
 
   // Wie PtEdit.addMon: auf einen freien Platz legen und im Pokédex als gesehen + gefangen eintragen.
   // Pokédex: gefangen @+8, gesehen @+0x68 und angezeigt @+0x1E8 (je 4 × 0x60: ♂, ♀, schillernd ♂, schillernd ♀),
-  // Sprachen ab +0x400 (7 Bit je Art: JPN, ENG, FRA, ITA, GER, SPA, KOR).
+  // Sprachen ab +0x400, X/Y ab +0x3C8 (7 Bit je Art: JPN, ENG, FRA, ITA, GER, SPA, KOR).
   var LANG_BIT = { 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 7: 5, 8: 6 };
   function addMon(buffer, to, dec, D) {
     var io = openSlots(buffer, true, to.area === 'box'), team = io.team, where = to;
@@ -269,7 +273,7 @@
       if (io.read(to)) throw fail('taken', 'Platz belegt');
       io.write(to, dec);
     }
-    var b = io.copy, X = L.dex, i = u16(dec, 0x08) - 1, at = i >> 3, bit = 1 << (i & 7);
+    var b = io.copy, X = io.layout.dex, i = u16(dec, 0x08) - 1, at = i >> 3, bit = 1 << (i & 7);
     var tid = u16(dec, 0x0C), sid = u16(dec, 0x0E), pid = u32(dec, 0x18);
     var shiny = ((tid ^ sid ^ (pid >>> 16) ^ (pid & 0xFFFF)) >>> 0) < 16, female = ((dec[0x1D] >> 1) & 3) === 1;
     var k = (shiny ? 2 : 0) + (female ? 1 : 0);
@@ -278,7 +282,7 @@
     b[X + 0x68 + k * 0x60 + at] |= bit;
     if (!anySeen) b[X + 0x1E8 + k * 0x60 + at] |= bit;
     var lb = LANG_BIT[dec[0xE3]];
-    if (lb != null) { var li = i * 7 + lb; b[X + 0x400 + (li >> 3)] |= 1 << (li & 7); }
+    if (lb != null) { var li = i * 7 + lb; b[X + io.layout.dexLang + (li >> 3)] |= 1 << (li & 7); }
     var dexBlock = OrasSave.blockAt(b, X);
     var out = io.commit(true);
     OrasSave.writeChecksum(out, dexBlock);

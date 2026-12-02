@@ -1,5 +1,6 @@
 /*
- * Save-Viewer – Oberfläche. Liest Spielstände mit HubSave (hub-save.js: Platin oder Omega Rubin / Alpha Saphir) und zeigt
+ * Save-Viewer – Oberfläche. Liest Spielstände mit HubSave (hub-save.js: Platin, Diamant/Perl, HeartGold/SoulSilver oder Omega Rubin /
+ * Alpha Saphir) und zeigt
  * Trainer, Team, Boxen, Fangorte und Pokédex an. Bis zu zwei Spielstände gleichzeitig
  * (z. B. für Duo/Soul Link), die letzten Dateien bleiben in IndexedDB auf dem Gerät.
  */
@@ -34,6 +35,7 @@
 
   var FORMS = {
     de: {
+      172: ['', 'Strubbelohr'],
       386: ['Normalform', 'Angriffsform', 'Verteidigungsform', 'Initiativeform'],
       412: ['Pflanzenumhang', 'Sandumhang', 'Lumpenumhang'], 413: ['Pflanzenumhang', 'Sandumhang', 'Lumpenumhang'],
       422: ['Westliches Meer', 'Östliches Meer'], 423: ['Westliches Meer', 'Östliches Meer'],
@@ -41,6 +43,7 @@
       487: ['Wandelform', 'Urform'], 492: ['Landform', 'Zenitform']
     },
     en: {
+      172: ['', 'Spiky-eared'],
       386: ['Normal Forme', 'Attack Forme', 'Defense Forme', 'Speed Forme'],
       412: ['Plant Cloak', 'Sandy Cloak', 'Trash Cloak'], 413: ['Plant Cloak', 'Sandy Cloak', 'Trash Cloak'],
       422: ['West Sea', 'East Sea'], 423: ['West Sea', 'East Sea'],
@@ -61,9 +64,9 @@
     de: {
       'nav.home': 'Home', 'nav.run': 'Run', 'nav.team': 'Team', 'nav.trio': 'Trio', 'nav.catchrate': 'Fangrate',
       'nav.damage': 'Schaden', 'nav.types': 'Typen', 'nav.info': 'Dex', 'nav.map': 'Karte', 'nav.save': 'Save', 'nav.rules': 'Regeln',
-      'subtitle': 'Lade deinen Spielstand (Platin oder Omega Rubin / Alpha Saphir) und sieh dir Team, Boxen und Fangorte an. Ändern (Bonbons, Beutel, Geld …) geht im <a href="../SaveEditor/index.html">Save-Editor</a>.',
+      'subtitle': 'Lade deinen Spielstand (Platin, Diamant/Perl, HeartGold/SoulSilver, Omega Rubin / Alpha Saphir oder X / Y) und sieh dir Team, Boxen und Fangorte an. Ändern (Bonbons, Beutel, Geld …) geht im <a href="../SaveEditor/index.html">Save-Editor</a>.',
       'drop.title': 'Spielstand hier reinziehen oder antippen',
-      'drop.sub': 'Pokémon Platin (.sav/.dsv) oder Omega Rubin / Alpha Saphir („main“ von Citra). Die Datei wird nur auf deinem Gerät gelesen und nirgendwo hochgeladen.',
+      'drop.sub': 'Pokémon Platin, Diamant/Perl oder HeartGold/SoulSilver (.sav/.dsv) oder Omega Rubin / Alpha Saphir bzw. X / Y („main“ von Citra). Die Datei wird nur auf deinem Gerät gelesen und nirgendwo hochgeladen.',
       'drop.offline': '✓ Funktioniert offline',
       'tab.team': 'Team', 'tab.boxes': 'Boxen', 'tab.encounters': 'Fangorte', 'tab.dex': 'Pokédex', 'tab.link': 'Soul Link',
       'help.title': 'Wo finde ich meinen Spielstand?',
@@ -72,15 +75,15 @@
       'help.melon': 'Liegt als <code>.sav</code> neben der ROM-Datei',
       'help.drastic': 'Ordner <code>DraStic/backup</code>, Datei endet auf <code>.dsv</code>',
       'help.delta': 'Spiel lange drücken → Spielstand exportieren → in Dateien sichern',
-      'help.citra': 'Am PC: Rechtsklick aufs Spiel → <i>Speicherdatenordner öffnen</i> → Datei <code>main</code>. Am Handy (Citra/Azahar): im beim ersten Start gewählten Ordner unter <code>sdmc/Nintendo 3DS/…/title/00040000/0011c400/data/00000001</code>',
-      'help.hacks': 'ROM-Hacks auf Platin-Basis (z. B. Renegade Platinum) lassen sich meist auch lesen – Basiswerte und Typen können dort aber vom Original abweichen.',
+      'help.citra': 'Am PC: Rechtsklick aufs Spiel → <i>Speicherdatenordner öffnen</i> → Datei <code>main</code>. Am Handy (Citra/Azahar): im beim ersten Start gewählten Ordner unter <code>sdmc/Nintendo 3DS/…/title/00040000/0011c400/data/00000001</code> (Omega Rubin; Alpha Saphir <code>0011c500</code>, X <code>00055d00</code>, Y <code>00055e00</code>)',
+      'help.hacks': 'ROM-Hacks auf Platin-, Diamant/Perl- oder HG/SS-Basis (z. B. Renegade Platinum) lassen sich meist auch lesen – Basiswerte und Typen können dort aber vom Original abweichen.',
       'foot.local': 'Alles passiert lokal in deinem Browser. Zuletzt geladene Spielstände bleiben nur auf diesem Gerät gespeichert.',
       'foot.credits': 'Speicherformat nach PKHeX · Sprites von PokéAPI',
       addSave: '+ Zweiter Spielstand', addSaveTitle: 'z. B. für Duo- oder Soul-Link-Runs',
       remove: 'Entfernen', loadedAt: 'geladen',
-      errSize: function (kb) { return 'Das sieht nicht nach einem Spielstand aus (' + kb + ' KB – Platin hat 512 KB, Omega Rubin / Alpha Saphir 472 KB). Nimm den Ingame-Spielstand (.sav/.dsv bzw. „main“), keinen Savestate.'; },
-      errGame: function (g) { return 'Das ist ein Spielstand von ' + g + ' – unterstützt werden Platin und Omega Rubin / Alpha Saphir.'; },
-      errUnknown: 'Kein Spielstand von Platin oder Omega Rubin / Alpha Saphir erkannt. Nimm den Ingame-Spielstand (.sav/.dsv bzw. „main“ von Citra) und speichere im Spiel mindestens einmal.',
+      errSize: function (kb) { return 'Das sieht nicht nach einem Spielstand aus (' + kb + ' KB – Platin, Diamant/Perl und HG/SS haben 512 KB, Omega Rubin / Alpha Saphir 472 KB, X / Y 406 KB). Nimm den Ingame-Spielstand (.sav/.dsv bzw. „main“), keinen Savestate.'; },
+      errGame: function (g) { return 'Das ist ein Spielstand von ' + g + ' – unterstützt werden Platin, Diamant/Perl, HeartGold/SoulSilver, Omega Rubin / Alpha Saphir und X / Y.'; },
+      errUnknown: 'Kein Spielstand von Platin, Diamant/Perl, HeartGold/SoulSilver, Omega Rubin / Alpha Saphir oder X / Y erkannt. Nimm den Ingame-Spielstand (.sav/.dsv bzw. „main“ von Citra) und speichere im Spiel mindestens einmal.',
       errRead: 'Die Datei konnte nicht gelesen werden.',
       errStore: 'Der Spielstand wird angezeigt, konnte auf diesem Gerät aber nicht dauerhaft gespeichert werden (Speicher voll?). Nach einem Neustart ist der alte Stand zu sehen.',
       warnChecksum: 'Die Prüfsumme des Spielstands stimmt nicht – die Datei ist eventuell beschädigt. Angezeigte Werte können falsch sein.',
@@ -172,9 +175,9 @@
     en: {
       'nav.home': 'Home', 'nav.run': 'Run', 'nav.team': 'Team', 'nav.trio': 'Trio', 'nav.catchrate': 'Catch Rate',
       'nav.damage': 'Damage', 'nav.types': 'Types', 'nav.info': 'Dex', 'nav.map': 'Map', 'nav.save': 'Save', 'nav.rules': 'Rules',
-      'subtitle': 'Load your save file (Platinum or Omega Ruby / Alpha Sapphire) and browse your team, boxes and catch locations. To change things (candies, bag, money …) use the <a href="../SaveEditor/index.html">Save Editor</a>.',
+      'subtitle': 'Load your save file (Platinum, Diamond/Pearl, HeartGold/SoulSilver, Omega Ruby / Alpha Sapphire or X / Y) and browse your team, boxes and catch locations. To change things (candies, bag, money …) use the <a href="../SaveEditor/index.html">Save Editor</a>.',
       'drop.title': 'Drop your save file here or tap',
-      'drop.sub': 'Pokémon Platinum (.sav/.dsv) or Omega Ruby / Alpha Sapphire (“main” from Citra). The file is only read on your device and never uploaded.',
+      'drop.sub': 'Pokémon Platinum, Diamond/Pearl or HeartGold/SoulSilver (.sav/.dsv) or Omega Ruby / Alpha Sapphire or X / Y (“main” from Citra). The file is only read on your device and never uploaded.',
       'drop.offline': '✓ Works offline',
       'tab.team': 'Team', 'tab.boxes': 'Boxes', 'tab.encounters': 'Encounters', 'tab.dex': 'Pokédex', 'tab.link': 'Soul Link',
       'help.title': 'Where do I find my save file?',
@@ -183,15 +186,15 @@
       'help.melon': 'Stored as <code>.sav</code> next to the ROM',
       'help.drastic': 'Folder <code>DraStic/backup</code>, file ends with <code>.dsv</code>',
       'help.delta': 'Long-press the game → Export Save File → Save to Files',
-      'help.citra': 'On PC: right-click the game → <i>Open Save Data Location</i> → file <code>main</code>. On a phone (Citra/Azahar): in the folder chosen on first start, under <code>sdmc/Nintendo 3DS/…/title/00040000/0011c400/data/00000001</code>',
-      'help.hacks': 'Platinum-based ROM hacks (e.g. Renegade Platinum) usually load too – base stats and types may differ from vanilla, though.',
+      'help.citra': 'On PC: right-click the game → <i>Open Save Data Location</i> → file <code>main</code>. On a phone (Citra/Azahar): in the folder chosen on first start, under <code>sdmc/Nintendo 3DS/…/title/00040000/0011c400/data/00000001</code> (Omega Ruby; Alpha Sapphire <code>0011c500</code>, X <code>00055d00</code>, Y <code>00055e00</code>)',
+      'help.hacks': 'Platinum-, Diamond/Pearl- or HG/SS-based ROM hacks (e.g. Renegade Platinum) usually load too – base stats and types may differ from vanilla, though.',
       'foot.local': 'Everything happens locally in your browser. Recently loaded saves are only kept on this device.',
       'foot.credits': 'Save format per PKHeX · Sprites from PokéAPI',
       addSave: '+ Second save', addSaveTitle: 'e.g. for Duo or Soul Link runs',
       remove: 'Remove', loadedAt: 'loaded',
-      errSize: function (kb) { return 'This doesn\'t look like a save file (' + kb + ' KB – Platinum has 512 KB, Omega Ruby / Alpha Sapphire 472 KB). Use the in-game save (.sav/.dsv or “main”), not a save state.'; },
-      errGame: function (g) { return 'This is a ' + g + ' save – supported are Platinum and Omega Ruby / Alpha Sapphire.'; },
-      errUnknown: 'No Platinum or Omega Ruby / Alpha Sapphire save detected. Use the in-game save (.sav/.dsv or “main” from Citra) and save in the game at least once.',
+      errSize: function (kb) { return 'This doesn\'t look like a save file (' + kb + ' KB – Platinum, Diamond/Pearl and HG/SS have 512 KB, Omega Ruby / Alpha Sapphire 472 KB, X / Y 406 KB). Use the in-game save (.sav/.dsv or “main”), not a save state.'; },
+      errGame: function (g) { return 'This is a ' + g + ' save – supported are Platinum, Diamond/Pearl, HeartGold/SoulSilver, Omega Ruby / Alpha Sapphire and X / Y.'; },
+      errUnknown: 'No Platinum, Diamond/Pearl, HeartGold/SoulSilver, Omega Ruby / Alpha Sapphire or X / Y save detected. Use the in-game save (.sav/.dsv or “main” from Citra) and save in the game at least once.',
       errRead: 'The file could not be read.',
       errStore: 'The save is shown, but it could not be stored permanently on this device (storage full?). After a restart you will see the previous state.',
       warnChecksum: 'The save checksum doesn\'t match – the file may be corrupted. Values shown could be wrong.',
@@ -370,6 +373,7 @@
       return String(sp);
     }
     switch (sp) {
+      case 172: return '172-spiky-eared';
       case 201: return '201-' + (form < 26 ? String.fromCharCode(97 + form) : (form === 26 ? 'exclamation' : 'question'));
       case 386: return String(10000 + form);
       case 412: return '412-' + (['plant', 'sandy', 'trash'][form] || 'plant');
@@ -594,7 +598,7 @@
 
     var badges = G.badges.map(function (b, i) {
       var on = t.badges[b.bit];
-      return '<span class="badge' + (on ? ' on' : '') + '" style="--bc:' + b.color + '" title="' + esc(l.badgeOf(locName(b.city))) + '"><span>' + (i + 1) + '</span></span>';
+      return '<span class="badge' + (on ? ' on' : '') + (i === 8 ? ' is-next-region' : '') + '" style="--bc:' + b.color + '" title="' + esc(l.badgeOf(locName(b.city))) + '"><span>' + (i % 8 + 1) + '</span></span>';
     }).join('');
 
     var sPct = Math.round(dex.regionalCaught / dex.regionalTotal * 100);
@@ -1137,15 +1141,21 @@
   // Fangort für Duos Routenliste: deutscher Name wie in ../locations.js (dort heißen ein paar Orte anders als im
   // Spiel). Der Starter steht im Spiel als Route 201 mit Lv. 5 (wilde Pokémon dort: Lv. 2–4) – auch im Randomizer,
   // wo er eine andere Art ist – und wird zu „Starter-Pokémon“.
-  // In Omega Rubin / Alpha Saphir bekommt man den Starter auf Route 101 mit Lv. 5.
+  // In Omega Rubin / Alpha Saphir bekommt man den Starter auf Route 101 mit Lv. 5, in HG/SS in Neuborkia mit Lv. 5.
   var DUO_ROUTE_ALIAS = {
     pt: {
       'Feuriohütte': 'Feurio-Hütte', 'Vollmond-Insel': 'Vollmondinsel', 'Neumond-Insel': 'Neumondinsel',
       'Halle d. Beginns': 'Halle des Beginns', 'Erholungsgebiet': 'Erholungsareal', 'PKMN-Landgut': 'Pokémon-Landgut',
       'Maniac-Höhle': 'Ruinengrotte'
     },
+    hgss: {
+      'DIGDAs Höhle': 'Digda-Höhle', 'KNOFENSA-Turm': 'Knofensa-Turm', 'FLEGMON-Brunnen': 'Flegmon-Brunnen',
+      'Safari-Zone': 'Johto-Safari-Zone', 'Rocket-Versteck': 'Team Rocket-Hauptquartier'
+    },
     oras: { 'Metaflurtunnel': 'Metarost-Tunnel' }
   };
+  DUO_ROUTE_ALIAS.dp = DUO_ROUTE_ALIAS.pt;   // Diamant/Perl: dieselben Sinnoh-Namen
+  DUO_ROUTE_ALIAS.xy = { 'Magnum-Opus-Palast': 'Parfum-Palast', 'Leuchthöhle': 'Glitzerhöhle' };
   function duoRoute(m) {
     if (!m || m.isEgg) return null;
     if (m.metLocation === G.starterMet.location && m.metLevel === G.starterMet.level && !m.eggLocation) return 'Starter-Pokémon';

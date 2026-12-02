@@ -83,22 +83,31 @@
 @keyframes km-cloud { from { translate: -110% 0; } to { translate: 100vw 0; } }
 :root:not([data-theme="paper"]) .km-clouds { display: none; }
 
-/* Glitzern; Lichtweg von Mond bzw. Abendsonne rechts */
+/* Glitzern; Lichtweg von Mond bzw. Abendsonne rechts. Die Punkte sitzen in wenigen Gruppen (sea.js), jede Gruppe blitzt
+   gestuft auf (step-end): nur die Deckkraft einer fertigen Ebene springt ein paar Mal pro Durchgang – kein Bild dazwischen */
+.km-glint-g {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  animation: km-glint 3.6s step-end infinite;
+}
 .km-glint {
   position: absolute;
   width: 6px;
   height: 3px;
   background: var(--glint);
-  opacity: 0;
-  animation: km-glint 3.6s linear infinite;
 }
 .km-glint.is-big { width: 3px; box-shadow: -3px 0 var(--glint), 3px 0 var(--glint), 0 -3px var(--glint), 0 3px var(--glint); }
 .km-glint.is-streak { width: 12px; background: var(--streak); }
 .km-glint.is-streak.is-big { box-shadow: -3px 0 var(--streak), 3px 0 var(--streak), 0 -3px var(--streak), 0 3px var(--streak); }
 @keyframes km-glint {
-  0%, 62%, 100% { opacity: 0; }
-  68%, 84% { opacity: 1; }
-  76% { opacity: 0.45; }
+  0% { opacity: 0; }
+  64% { opacity: 0.5; }
+  70% { opacity: 1; }
+  77% { opacity: 0.45; }
+  83% { opacity: 1; }
+  91% { opacity: 0.4; }
+  97%, 100% { opacity: 0; }
 }
 
 /* ── Brandung: flaches Wasser um die Karte, Schaum an der Küste, Wellen laufen heran und brechen ── */
@@ -112,7 +121,7 @@
   box-shadow: 0 0 0 18px var(--shallow2);
 }
 .km-surf { position: absolute; left: -64px; top: -64px; overflow: visible; }
-.km-surf rect { fill: none; transform-box: fill-box; transform-origin: center; }
+.km-surf rect { fill: none; }
 /* Schaum: unregelmäßig gebrochene Linien, die langsam an der Küste entlangziehen */
 .km-foam {
   stroke: var(--foam-line);
@@ -131,19 +140,27 @@
   stroke: var(--foam);
   stroke-width: 3;
   stroke-dasharray: 70 18 24 30 110 22 40 26 16 34;
-  opacity: 0;
-  /* Gestuft wie das Wasser: Wellen an SVG-Rechtecken (transform) brauchen sonst in jedem Bild Layout und Malen.
-     Das Anlaufen (langsam → schnell) steckt im Zwischenschritt bei 40 %. */
-  animation: km-surf 7.2s steps(14) infinite;
 }
-.km-wave:nth-child(2) { animation-delay: -2.4s; stroke-dashoffset: -140; }
-.km-wave:nth-child(3) { animation-delay: -4.8s; stroke-dashoffset: -290; }
+/* Jede Welle ist ein eigenes SVG, das als Ganzes skaliert und eingeblendet wird – gestuft wie das Wasser. So schiebt
+   die Grafikkarte eine fertige Ebene; als Rechteck in einem gemeinsamen SVG musste der Browser die ganze Brandung bei
+   jedem Schritt neu rastern. Das Anlaufen (langsam → schnell) steckt im Zwischenschritt bei 40 %. */
+.km-wave-svg { opacity: 0; transform-origin: center; animation: km-surf 7.2s infinite; }
+.km-wave-svg--2 { animation-delay: -2.4s; }
+.km-wave-svg--3 { animation-delay: -4.8s; }
+.km-wave-svg--2 .km-wave { stroke-dashoffset: -140; }
+.km-wave-svg--3 .km-wave { stroke-dashoffset: -290; }
+/* Die Stufen gelten je Abschnitt (steps() in der animation-Kurzform gälte für jeden Abschnitt einzeln: 3 × 14 = 42
+   Sprünge, also ~17 neue Bilder pro Sekunde für drei Wellen) – so sind es 9 + 9 + 3, etwa im Takt des Wassers */
 @keyframes km-surf {
-  0% { transform: scale(var(--fx), var(--fy)); opacity: 0; }
-  40% { transform: scale(calc(var(--fx) * 0.7 + 0.3), calc(var(--fy) * 0.7 + 0.3)); opacity: 0.5; }
-  88% { transform: scale(1, 1); opacity: 0.9; }
+  0% { transform: scale(var(--fx), var(--fy)); opacity: 0; animation-timing-function: steps(9); }
+  40% { transform: scale(calc(var(--fx) * 0.7 + 0.3), calc(var(--fy) * 0.7 + 0.3)); opacity: 0.5; animation-timing-function: steps(9); }
+  88% { transform: scale(1, 1); opacity: 0.9; animation-timing-function: steps(3); }
   100% { transform: scale(1, 1); opacity: 0; }
 }
+/* Während die Karte sich bewegt (smooth-wheel.js setzt .is-busy) oder im Seitenfenster gescrollt wird (drawer.js setzt
+   .is-still), steht das Meer still – seine Schwimmer, Ringe und Flieger rechnet sonst der Hauptthread in jedem Bild */
+.km.is-busy *, .km.is-busy *::before, .km.is-busy *::after,
+.km.is-still *, .km.is-still *::before, .km.is-still *::after { animation-play-state: paused !important; }
 
 /* Lichtweg auf dem Wasser: Mond (Klassik) bzw. Abendsonne (Graphit) */
 .km-glow {
@@ -439,8 +456,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .km-water, .km-cloud, .km-swim, .km-body, .km-up img, .km-down img, .km-wake, .km-fly-mon, .km-bob-px { animation: none; }
-  .km-glint { animation: none; opacity: 0.6; }
+  .km-glint-g { animation: none; opacity: 0.6; }
   .km-ring { animation: none; opacity: 0.4; }
   .km-foam { animation: none; }
-  .km-wave { animation: none; opacity: 0; }
+  .km-wave-svg { animation: none; opacity: 0; }
 }

@@ -122,6 +122,10 @@ test('Duo: wilde Pokémon je Spieler werden geprüft und je Spieler zusammengef�
   const { cleanWild } = await import('../Duo/shared-state.js');
   assert.deepEqual(cleanWild({ name: 'a.nds', r: { 'Route 201': [396, 396, 0, 600, 'x', 25], '': [1] } }), { name: 'a.nds', r: { 'Route 201': [396, 25] } });
   assert.equal(cleanWild({ name: 'a' }), null);
+  // Seed des Wurfs (aus dem Randomizer des Hubs) geht mit – nur als Ziffern-Text
+  assert.deepEqual(cleanWild({ name: 'a.nds', r: {}, seed: '987654321098765' }), { name: 'a.nds', r: {}, seed: '987654321098765' });
+  assert.equal('seed' in cleanWild({ name: 'a.nds', r: {}, seed: '1<b>' }), false);
+  assert.equal('seed' in cleanWild({ name: 'a.nds', r: {}, seed: 12 }), false);
   const base = { ...empty(), wild1: null, wild2: { name: 'p2', r: { 'Route 201': [1] } } };
   const local = { ...structuredClone(base), wild1: { name: 'mein', r: { 'Route 201': [25] } } };   // ich teile mein Spiel
   const server = { ...structuredClone(base), wild2: { name: 'p2-neu', r: { 'Route 201': [4] } } };  // Partner würfelt neu

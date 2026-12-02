@@ -1,10 +1,11 @@
 /*
- * Save-Editor (früher „Sonderbonbons“) – einen Spielstand von Platin oder Omega Rubin / Alpha Saphir ändern, so einfach wie möglich:
+ * Save-Editor (früher „Sonderbonbons“) – einen Spielstand von Platin, Diamant/Perl, HeartGold/SoulSilver, Omega Rubin / Alpha Saphir oder X / Y
+ * ändern, so einfach wie möglich:
  * Sonderbonbons, Attacken / getragenes Item / Freundschaft der Pokémon (Team und Boxen), Pokémon verschieben
  * (Team ↔ Box wie am PC im Spiel), der ganze Beutel,
  * Geld und Münzen.
  *
- * Gelesen und geschrieben wird mit den Modulen aus dem Save-Viewer: Platin pt-save/-bag/-edit.js, Omega Rubin /
+ * Gelesen und geschrieben wird mit den Modulen aus dem Save-Viewer: Platin, Diamant/Perl und HG/SS pt-save/-bag/-edit.js, Omega Rubin /
  * Alpha Saphir oras-save/-bag/-edit.js – welches, entscheidet hub-save.js an der Datei (G.Save, G.Bag, G.Edit). Jede Änderung landet zuerst in einer Arbeitskopie (save.work); erst „Spielstand speichern“
  * schreibt sie. Wo der Browser es kann (Chrome/Edge am PC), wird die ausgewählte Datei direkt ersetzt
  * (File System Access API) – sonst gibt es die geänderte Datei als Download mit genau demselben Namen.
@@ -29,19 +30,19 @@
   var I18N = {
     de: {
       title1: 'Save-', title2: 'Editor',
-      subtitle: 'Ändere deinen Spielstand (Platin oder Omega Rubin / Alpha Saphir): Pokémon (verschieben, Attacken, Items), Beutel samt Sonderbonbons und Geld – ohne extra Programm.',
+      subtitle: 'Ändere deinen Spielstand (Platin, Diamant/Perl, HeartGold/SoulSilver, Omega Rubin / Alpha Saphir oder X / Y): Pokémon (verschieben, Attacken, Items), Beutel samt Sonderbonbons und Geld – ohne extra Programm.',
       s1Title: 'Im Spiel speichern, Emulator schließen',
       s1Text: 'Speichere ganz normal im Spiel (Menü → Bericht). Schließe danach den Emulator komplett – am Handy auch aus der App-Übersicht wegwischen. Sonst überschreibt er deine Datei gleich wieder.',
       s2Title: 'Spielstand auswählen',
       dropTitle: 'Spielstand hier reinziehen oder antippen',
-      dropSub: 'Platin: Datei endet auf .sav oder .dsv. Omega Rubin / Alpha Saphir: Datei „main“ von Citra oder Azahar. Sie bleibt auf deinem Gerät und wird nirgendwo hochgeladen.',
+      dropSub: 'Platin, Diamant/Perl und HeartGold/SoulSilver: Datei endet auf .sav oder .dsv. Omega Rubin / Alpha Saphir und X / Y: Datei „main“ von Citra oder Azahar. Sie bleibt auf deinem Gerät und wird nirgendwo hochgeladen.',
       dropOther: 'Anderen Spielstand wählen',
       whereTitle: 'Wo liegt mein Spielstand?',
       whereDesmume: 'Im Ordner <code>Battery</code> neben DeSmuME. Die Datei heißt wie dein Spiel und endet auf <code>.dsv</code>.',
       whereMelon: 'Am PC und am Handy direkt neben der Spiel-Datei (<code>.nds</code>): gleicher Name, endet auf <code>.sav</code>. Außer du hast in melonDS einen eigenen Speicherordner eingestellt.',
       whereDrastic: 'Ordner <code>DraStic/backup</code>, endet auf <code>.dsv</code>.',
       whereDelta: 'Spiel lange drücken → Spielstand exportieren. Danach dort wieder importieren.',
-      whereCitra: 'Am PC: Rechtsklick aufs Spiel → <i>Speicherdatenordner öffnen</i>. Am Handy (Citra/Azahar): im Ordner, den du beim ersten Start gewählt hast, unter <code>sdmc/Nintendo 3DS/…/title/00040000/0011c400/data/00000001</code> (Alpha Saphir: <code>0011c500</code>). Die Datei heißt <code>main</code> (ohne Endung); beim Speichern bekommst du eine neue zum Zurücklegen.',
+      whereCitra: 'Am PC: Rechtsklick aufs Spiel → <i>Speicherdatenordner öffnen</i>. Am Handy (Citra/Azahar): im Ordner, den du beim ersten Start gewählt hast, unter <code>sdmc/Nintendo 3DS/…/title/00040000/0011c400/data/00000001</code> (Alpha Saphir: <code>0011c500</code>, X: <code>00055d00</code>, Y: <code>00055e00</code>). Die Datei heißt <code>main</code> (ohne Endung); beim Speichern bekommst du eine neue zum Zurücklegen.',
       pickHint: 'Spielstand aus Citra oder Azahar? Chrome erlaubt im Ordner „AppData“ keinen direkten Zugriff. Öffne ihn ohne Direktspeichern – beim Speichern bekommst du dann eine neue „main“ zum Zurücklegen.',
       recentTitle: 'Zuletzt geöffnet:', recentOpen: 'Neu laden',
       recentHint: 'Liest die Datei frisch von der Festplatte – Speichern schreibt wieder genau dorthin.',
@@ -49,7 +50,7 @@
       findBtn: 'Spielstand suchen lassen',
       findSub: 'Du musst die Datei nicht selbst finden: Wähle einmal den Ordner deines Emulators (Azahar/Citra: den, den du beim ersten Start gewählt hast) oder den Ordner mit deinen Spielen – die Seite sucht den Spielstand heraus und merkt ihn sich.',
       findBusy: function (n) { return 'Suche nach Spielständen … (' + n + ' Ordner)'; },
-      findNone: 'In diesem Ordner liegt kein Spielstand von Platin oder Omega Rubin / Alpha Saphir. Nimm den Ordner des Emulators – bei Azahar/Citra den, in dem „sdmc“ liegt – oder den Ordner mit deinem Spiel.',
+      findNone: 'In diesem Ordner liegt kein Spielstand von Platin, Diamant/Perl, HeartGold/SoulSilver, Omega Rubin / Alpha Saphir oder X / Y. Nimm den Ordner des Emulators – bei Azahar/Citra den, in dem „sdmc“ liegt – oder den Ordner mit deinem Spiel.',
       findStopped: 'Der Ordner ist sehr groß – die Suche hat aufgehört, bevor sie fertig war. Wähle einen Ordner weiter innen (z. B. den des Emulators).',
       findPick: 'Mehrere Spielstände gefunden – welchen möchtest du öffnen?',
       findBlocked: 'Diesen Ordner gibt der Browser nicht frei (Systemordner). Wähle einen Ordner darin – oder die Datei direkt über das Feld oben.',
@@ -198,9 +199,9 @@
       backupDownload: 'Herunterladen',
       undone: 'Rückgängig gemacht – der Spielstand ist wieder wie vorher.',
       undoneDownload: 'Die ursprüngliche Datei ist in deinen Downloads. Ersetze den Spielstand damit, dann ist alles wie vorher.',
-      errSize: function (kb) { return 'Das ist kein passender Spielstand (' + kb + ' KB – Platin hat 512 KB, Omega Rubin / Alpha Saphir 472 KB). Nimm die Datei, die beim Speichern im Spiel entsteht (.sav/.dsv bzw. „main“) – keinen Savestate.'; },
-      errGame: function (g) { return 'Das ist ein Spielstand von ' + g + '. Hier gehen Pokémon Platin und Omega Rubin / Alpha Saphir.'; },
-      errUnknown: 'Kein Spielstand von Platin oder Omega Rubin / Alpha Saphir erkannt. Hast du im Spiel schon einmal gespeichert? Und ist es die richtige Datei (.sav/.dsv bzw. „main“)?',
+      errSize: function (kb) { return 'Das ist kein passender Spielstand (' + kb + ' KB – Platin, Diamant/Perl und HG/SS haben 512 KB, Omega Rubin / Alpha Saphir 472 KB, X / Y 406 KB). Nimm die Datei, die beim Speichern im Spiel entsteht (.sav/.dsv bzw. „main“) – keinen Savestate.'; },
+      errGame: function (g) { return 'Das ist ein Spielstand von ' + g + '. Hier gehen Pokémon Platin, Diamant/Perl, HeartGold/SoulSilver, Omega Rubin / Alpha Saphir und X / Y.'; },
+      errUnknown: 'Kein Spielstand von Platin, Diamant/Perl, HeartGold/SoulSilver, Omega Rubin / Alpha Saphir oder X / Y erkannt. Hast du im Spiel schon einmal gespeichert? Und ist es die richtige Datei (.sav/.dsv bzw. „main“)?',
       errBroken: 'Der Spielstand ist beschädigt (Prüfsumme falsch). Lade ihn einmal im Spiel und speichere neu.',
       errRead: 'Die Datei ließ sich nicht lesen: ',
       errEdit: 'Das ließ sich nicht ändern: ',
@@ -208,19 +209,19 @@
     },
     en: {
       title1: 'Save ', title2: 'Editor',
-      subtitle: 'Change your save file (Platinum or Omega Ruby / Alpha Sapphire): Pokémon (move them, moves, items), the bag incl. Rare Candies, and money – no extra program.',
+      subtitle: 'Change your save file (Platinum, Diamond/Pearl, HeartGold/SoulSilver, Omega Ruby / Alpha Sapphire or X / Y): Pokémon (move them, moves, items), the bag incl. Rare Candies, and money – no extra program.',
       s1Title: 'Save in the game, close the emulator',
       s1Text: 'Save normally in the game (menu → Save). Then close the emulator completely – on a phone, also swipe it away from the recent apps. Otherwise it will overwrite your file again.',
       s2Title: 'Choose your save file',
       dropTitle: 'Drop your save file here or tap',
-      dropSub: 'Platinum: the file ends with .sav or .dsv. Omega Ruby / Alpha Sapphire: the file “main” from Citra or Azahar. It stays on your device and is never uploaded.',
+      dropSub: 'Platinum, Diamond/Pearl and HeartGold/SoulSilver: the file ends with .sav or .dsv. Omega Ruby / Alpha Sapphire and X / Y: the file “main” from Citra or Azahar. It stays on your device and is never uploaded.',
       dropOther: 'Choose another save file',
       whereTitle: 'Where is my save file?',
       whereDesmume: 'In the <code>Battery</code> folder next to DeSmuME. Named like your game, ends with <code>.dsv</code>.',
       whereMelon: 'On PC and phone right next to the game file (<code>.nds</code>): same name, ends with <code>.sav</code>. Unless you set your own save folder in melonDS.',
       whereDrastic: 'Folder <code>DraStic/backup</code>, ends with <code>.dsv</code>.',
       whereDelta: 'Long-press the game → export save file. Import it there again afterwards.',
-      whereCitra: 'On PC: right-click the game → <i>Open Save Data Location</i>. On a phone (Citra/Azahar): in the folder you chose on first start, under <code>sdmc/Nintendo 3DS/…/title/00040000/0011c400/data/00000001</code> (Alpha Sapphire: <code>0011c500</code>). The file is called <code>main</code> (no extension); when saving you get a new one to put back.',
+      whereCitra: 'On PC: right-click the game → <i>Open Save Data Location</i>. On a phone (Citra/Azahar): in the folder you chose on first start, under <code>sdmc/Nintendo 3DS/…/title/00040000/0011c400/data/00000001</code> (Alpha Sapphire: <code>0011c500</code>, X: <code>00055d00</code>, Y: <code>00055e00</code>). The file is called <code>main</code> (no extension); when saving you get a new one to put back.',
       pickHint: 'A save from Citra or Azahar? Chrome does not allow direct access in the “AppData” folder. Open it without direct saving – when saving you then get a new “main” to put back.',
       recentTitle: 'Last opened:', recentOpen: 'Reload',
       recentHint: 'Reads the file fresh from disk – saving writes right back to it.',
@@ -228,7 +229,7 @@
       findBtn: 'Find my save for me',
       findSub: 'You do not have to find the file yourself: choose your emulator\'s folder once (Azahar/Citra: the one you picked on first start) or the folder with your games – the page finds the save and remembers it.',
       findBusy: function (n) { return 'Looking for saves … (' + n + ' folders)'; },
-      findNone: 'There is no Platinum or Omega Ruby / Alpha Sapphire save in this folder. Take the emulator\'s folder – for Azahar/Citra the one that contains “sdmc” – or the folder with your game.',
+      findNone: 'There is no Platinum, Diamond/Pearl, HeartGold/SoulSilver, Omega Ruby / Alpha Sapphire or X / Y save in this folder. Take the emulator\'s folder – for Azahar/Citra the one that contains “sdmc” – or the folder with your game.',
       findStopped: 'The folder is very large – the search stopped before it was done. Choose a folder further inside (e.g. the emulator\'s).',
       findPick: 'Found several saves – which one do you want to open?',
       findBlocked: 'The browser does not allow this folder (system folder). Choose a folder inside it – or the file itself via the field above.',
@@ -370,9 +371,9 @@
       backupDownload: 'Download',
       undone: 'Undone – the save file is back to how it was.',
       undoneDownload: 'The original file is in your downloads. Replace your save file with it and everything is back to how it was.',
-      errSize: function (kb) { return 'This is not a matching save file (' + kb + ' KB – Platinum has 512 KB, Omega Ruby / Alpha Sapphire 472 KB). Use the file created when you save in the game (.sav/.dsv or “main”) – not a save state.'; },
-      errGame: function (g) { return 'This is a save file from ' + g + '. Pokémon Platinum and Omega Ruby / Alpha Sapphire work here.'; },
-      errUnknown: 'No Platinum or Omega Ruby / Alpha Sapphire save detected. Have you saved in the game at least once? And is it the right file (.sav/.dsv or “main”)?',
+      errSize: function (kb) { return 'This is not a matching save file (' + kb + ' KB – Platinum, Diamond/Pearl and HG/SS have 512 KB, Omega Ruby / Alpha Sapphire 472 KB, X / Y 406 KB). Use the file created when you save in the game (.sav/.dsv or “main”) – not a save state.'; },
+      errGame: function (g) { return 'This is a save file from ' + g + '. Pokémon Platinum, Diamond/Pearl, HeartGold/SoulSilver, Omega Ruby / Alpha Sapphire and X / Y work here.'; },
+      errUnknown: 'No Platinum, Diamond/Pearl, HeartGold/SoulSilver, Omega Ruby / Alpha Sapphire or X / Y save detected. Have you saved in the game at least once? And is it the right file (.sav/.dsv or “main”)?',
       errBroken: 'The save file is damaged (wrong checksum). Load it in the game once and save again.',
       errRead: 'The file could not be read: ',
       errEdit: 'This could not be changed: ',
@@ -612,7 +613,7 @@
     var rec = state.recent && state.recent.handle;
     window.showOpenFilePicker(rec ? { startIn: rec, multiple: false } : { id: 'pokehub-save', multiple: false }).then(function (handles) {
       return handles[0].getFile().then(function (file) {
-        if (window.OrasSave && file.size === OrasSave.SIZE) noHandle(false);   // Direktzugriff klappt hier
+        if (window.OrasSave && OrasSave.SIZES.indexOf(file.size) >= 0) noHandle(false);   // Direktzugriff klappt hier
         return load(file, handles[0]);
       });
     }).catch(function (err) {
@@ -871,8 +872,8 @@
     });
   }
 
-  // Name der heruntergeladenen Datei: wie die gewählte – Citra (Omega Rubin / Alpha Saphir) findet nur „main“
-  function fileName(sv) { return G.key === 'oras' ? 'main' : sv.name; }
+  // Name der heruntergeladenen Datei: wie die gewählte – Citra (Omega Rubin / Alpha Saphir, X / Y) findet nur „main“
+  function fileName(sv) { return G.gen === 6 ? 'main' : sv.name; }
   function downloadFile(bytes, name) {
     var a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
@@ -937,6 +938,9 @@
 
   /* ── Neues Pokémon ─────────────────────────────────────────────── */
   var BALLS = [4, 3, 2, 1, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 5];   // Pokéball zuerst, Safariball zuletzt
+  // HG/SS (G.maxBall 24): dazu Turbo-, Level-, Köder-, Schwer-, Sympa-, Freundes-, Mond- und Turnierball
+  var BALLS_HGSS = [17, 18, 19, 20, 21, 22, 23, 24];
+  var ballItemId = function (ball) { return ball <= 16 ? ball : 475 + ball; };
   function newAdd() { return { species: 0, level: 5, ivs: 'random', nature: '', gender: '', ability: '', shiny: false, ball: 4, loc: 0, more: false }; }
 
   // Formular: Art und Level, DVs zufällig/perfekt, „Mehr“ für Wesen, Geschlecht, Fähigkeit, Shiny, Ball, Fangort
@@ -958,8 +962,8 @@
         : '<span class="ed-fixed">' + esc(t.abilities[p[10]]) + '</span>';
     }
     var natures = opt('', l.addRandom, a.nature) + t.natures.map(function (n, i) { return opt(i, n, a.nature); }).join('');
-    var balls = BALLS.map(function (id) { return opt(id, itemName(id), a.ball); }).join('');
-    // Fangorte der Region in Spielreihenfolge (Platin: Sinnoh; Omega Rubin / Alpha Saphir: Hoenn)
+    var balls = BALLS.concat(G.maxBall > 16 ? BALLS_HGSS : []).map(function (id) { return opt(id, itemName(ballItemId(id)), a.ball); }).join('');
+    // Fangorte der Region in Spielreihenfolge (Platin, Diamant/Perl: Sinnoh; HG/SS: Johto und Kanto; Omega Rubin / Alpha Saphir: Hoenn)
     var locs = opt(0, t.loc0[0], a.loc) + G.catchLocs().map(function (id) { return opt(id, t.loc0[id], a.loc); }).join('');
     var tr = sv.data.trainer;
     return '<div class="ed-mon-head"><div class="ed-mon-title"><b>' + esc(l.addTitle) + '</b></div></div>' +
@@ -1322,8 +1326,8 @@
         return '<div class="result-title">' + l.okDirect + '</div><p>' + l.okDirectText(name) + '</p>' + note +
           '<div class="btn-row">' + undoBtn + '</div>';
       case 'download':
-        // Omega Rubin / Alpha Saphir: Citra – am Handy in dessen Spielstand-Ordner (je Edition eigene Title-ID)
-        var citra = G.key === 'oras', tid = sv && sv.data.game === 'as' ? '0011c500' : '0011c400';
+        // Omega Rubin / Alpha Saphir, X / Y: Citra – am Handy in dessen Spielstand-Ordner (je Edition eigene Title-ID)
+        var citra = G.gen === 6, tid = { or: '0011c400', as: '0011c500', x: '00055d00', y: '00055e00' }[sv && sv.data.game] || '0011c400';
         var steps = citra ? (PHONE ? l.okStepsCitraPhone(name, tid) : l.okSteps(name, true)) : PHONE ? l.okStepsPhone(name, ANDROID) : l.okSteps(name);
         return '<div class="result-title">' + l.okDownload + '</div><ol>' +
           steps.map(function (s) { return '<li>' + s + '</li>'; }).join('') + '</ol>' + (citra && !PHONE ? '<p class="muted">' + l.citraSaveTip + '</p>' : '') + note +
@@ -1460,9 +1464,9 @@
     drop.classList.remove('is-over');
     var item = e.dataTransfer.items && e.dataTransfer.items[0];
     var file = e.dataTransfer.files[0];
-    // Spielstand von Omega Rubin / Alpha Saphir: liegt er bei Citra unter AppData, verweigert Chrome den Datei-Zugriff
+    // Spielstand von Omega Rubin / Alpha Saphir oder X / Y: liegt er bei Citra unter AppData, verweigert Chrome den Datei-Zugriff
     // (mit Meldung). Ist das einmal passiert, gleich ohne Direktspeichern öffnen – bis ein Zugriff wieder klappt.
-    var oras = !!file && !!window.OrasSave && file.size === OrasSave.SIZE;
+    var oras = !!file && !!window.OrasSave && OrasSave.SIZES.indexOf(file.size) >= 0;
     if (oras && noHandle()) { load(file, null); return; }
     // Datei-Zugriff muss noch im Ereignis angefragt werden
     var hp = item && item.getAsFileSystemHandle ? item.getAsFileSystemHandle() : null;

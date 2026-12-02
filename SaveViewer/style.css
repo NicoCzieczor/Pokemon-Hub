@@ -171,6 +171,7 @@ details.help[open] summary::after { content: '–'; }
 .trainer-meta { display: flex; gap: 6px 16px; flex-wrap: wrap; color: var(--color-muted); font-size: 0.85rem; margin-top: 4px; }
 .trainer-meta b { color: var(--color-text); font-weight: 700; }
 .badges { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.badge.is-next-region { margin-left: 8px; }   /* HG/SS: Kanto-Orden nach den Johto-Orden */
 .badge {
   width: 26px; height: 26px; border-radius: 8px; transform: rotate(45deg);
   border: 1px solid rgba(var(--t-ink), 0.12); background: rgba(var(--t-ink), 0.04);

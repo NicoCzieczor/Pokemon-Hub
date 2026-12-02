@@ -18,8 +18,8 @@
  * und zählt dabei VERSION hoch (tests/sw-version.test.cjs prüft das). Die vorderen Stellen von VERSION dürfen
  * von Hand angehoben werden. Nach neu gerenderten Kartenblättern: TILE_VERSION hochzählen.
  */
-const VERSION = '0.1.107';            // steht unten auf der Startseite
-const CONTENT = 'e10da71fc8';       // ändert sich mit jeder Datei → neue Version für alle Geräte
+const VERSION = '0.1.125';            // steht unten auf der Startseite
+const CONTENT = '66ad9c0db1';       // ändert sich mit jeder Datei → neue Version für alle Geräte
 const TILE_VERSION = 't34';
 const PREFIX = 'pokehub-';
 const STATIC_CACHE = `${PREFIX}static-${VERSION}`;
@@ -69,6 +69,10 @@ const PRECACHE = [
   './RunDashboard/app.js',
   './RunDashboard/journal.css',
   './RunDashboard/journal.js',
+  './RunDashboard/chronicle.css',
+  './RunDashboard/chronicle.js',
+  './RunDashboard/stats.css',
+  './RunDashboard/stats.js',
   './Pokelocke/index.html',
   './Pokelocke/main.js',
   './Pokelocke/solo-refresh.css',
@@ -138,6 +142,7 @@ const PRECACHE = [
   './Karte/app.js',
   './Karte/sea.css',
   './Karte/sea.js',
+  './Karte/drawer.js',
   './Karte/platin.json',
   './Karte/encounter-areas.js',
   './Karte/trainer-classes.js',
@@ -167,11 +172,14 @@ const PRECACHE = [
   './Bosse/boss.css',
   './Bosse/boss.js',
   './Bosse/rando.js',
+  './Bosse/counter.js',
+  './Bosse/counter-pt.json',
   './Bosse/bosses.json',
   './Bosse/oras-rom.js',
   './Randomizer/cxi-build.js',
   './Bosse/bosses-oras.json',
   './Bosse/bosses-rb.json',
+  './Bosse/bosses-yellow.json',
   './Karte/tiles/index.json',
   './Karte/tiles/interiors.json',
   './Karte/tiles/sea.png',
@@ -235,12 +243,6 @@ const PRECACHE = [
   './SaveEditor/chip.css',
   './SaveEditor/chip.js',
   './SaveEditor/find-saves.js',
-  './LiveTest/index.html',
-  './LiveTest/style.css',
-  './LiveTest/live-diff.js',
-  './LiveTest/live-mem.js',
-  './LiveTest/bridge/PokeHub-Live.cmd',
-  './LiveTest/app.js',
   './Sonderbonbons/index.html',
   './Randomizer/index.html',
   './Randomizer/style.css',
@@ -249,6 +251,9 @@ const PRECACHE = [
   './Randomizer/slots.js',
   './Randomizer/slot-sound.js',
   './Randomizer/rnqs.js',
+  './Randomizer/share.js',
+  './Randomizer/bps.js',
+  './Randomizer/bps-worker.js',
   './Randomizer/options.js',
   './Randomizer/editor.js',
 ];

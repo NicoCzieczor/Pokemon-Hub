@@ -137,3 +137,32 @@ test('gemerkte Auswahl übersteht Speichern und Laden unverändert', () => {
   set(d, ORAS, 'trainersMod', 'TYPE_THEMED');
   assert.equal(O.values(d).swapTrainerMegaEvos, false);
 });
+
+// HeartGold / SoulSilver: Gen4RomHandler wie Platin, aber ohne Zerrwelt, mit Begegnungen je Tageszeit und der
+// Musik-Korrektur in jeder Sprache. Gegengeprüft mit dem Randomizer selbst (Settings.read + tweakForRom an SoulSilver (G)).
+const HGSS = { game: 'hgss', english: false, code: 'IPGD', romName: 'Pokemon SoulSilver (G)' };
+test('HeartGold / SoulSilver: alles von Platin außer der Zerrwelt, dazu Begegnungen je Tageszeit', () => {
+  const d = O.blank(HGSS), v = O.values(d);
+  assert.deepEqual(chosen(d, HGSS), []);
+  assert.deepEqual(['customStarters.0', 'customStarters.1', 'customStarters.2'].map(k => v[k]), [152, 155, 158]);
+  assert.equal(romName(R.parse(R.build(d))), 'Pokemon SoulSilver (G)');
+  ['tweak.runWithoutRunningShoes', 'tweak.fasterHpAndExpBars', 'tweak.lowerCaseNames', 'tweak.updateRotomFormeTyping', 'tweak.typeEffectiveness',
+    'tweak.catchingTutorial', 'tweak.nationalDex', 'correctStaticMusic', 'useTimeBasedEncounters'].forEach(k => assert.ok(O.visible(ITEM[k], HGSS), k));
+  ['tweak.fastDistortionWorld', 'tweak.fastestText', 'allowWildAltFormes', 'gen.5'].forEach(k => assert.ok(!O.visible(ITEM[k], HGSS), k));
+  assert.ok(O.visible(ITEM['tweak.fastestText'], { game: 'hgss', english: true, code: 'IPKE' }), 'Schnelltext nur englisch');
+  assert.ok(O.visible(ITEM['tweak.nationalDex'], { game: 'hgss', english: false, code: 'IPKJ' }), 'Nationaldex auch japanisch');
+  assert.ok(!O.visible(ITEM.useTimeBasedEncounters, PT) && !O.visible(ITEM.useTimeBasedEncounters, ORAS));
+  // Tageszeiten gehen nur mit gewürfelten wilden Pokémon
+  set(d, HGSS, 'useTimeBasedEncounters', true);
+  assert.deepEqual(chosen(d, HGSS), []);
+  set(d, HGSS, 'wildPokemonMod', 'RANDOM');
+  set(d, HGSS, 'useTimeBasedEncounters', true);
+  assert.deepEqual(chosen(d, HGSS), ['useTimeBasedEncounters', 'wildPokemonMod']);
+  // Platin-Datei in HG/SS laden: die Zerrwelt fällt weg, die Gen-4-Kniffe bleiben
+  const p = O.blank(PT);
+  set(p, PT, 'tweak.fastDistortionWorld', true);
+  set(p, PT, 'tweak.fasterHpAndExpBars', true);
+  const h = O.adopt(R.parse(R.build(p)), HGSS);
+  assert.deepEqual(chosen(h, HGSS), ['tweak.fasterHpAndExpBars']);
+  assert.equal(romName(R.parse(R.build(h))), 'Pokemon SoulSilver (G)');
+});

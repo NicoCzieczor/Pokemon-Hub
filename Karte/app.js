@@ -72,7 +72,6 @@ const TRANSLATIONS = {
     morning: 'Morgens', day: 'Tags', night: 'Nachts', level: 'Lv.',
     swarm: 'Schwarm', radar: 'Pokéradar', dualSlot: 'GBA-Modul',
     outside: 'Draußen',
-    details: 'Details',
     noResults: 'Nichts gefunden.',
     countItems: '{n} Items', countHidden: '{n} versteckt', countTm: '{n} TMs', countTrainers: '{n} Trainer',
     areaN: 'Bereich {n}',
@@ -117,7 +116,6 @@ const TRANSLATIONS = {
     morning: 'Morning', day: 'Day', night: 'Night', level: 'Lv.',
     swarm: 'Swarm', radar: 'Poké Radar', dualSlot: 'GBA slot',
     outside: 'Outside',
-    details: 'Details',
     noResults: 'Nothing found.',
     countItems: '{n} items', countHidden: '{n} hidden', countTm: '{n} TMs', countTrainers: '{n} trainers',
     areaN: 'Area {n}',
@@ -450,6 +448,8 @@ function setupMap() {
     // SVG statt Canvas: base.css zwingt jedes <canvas> auf 100 % Breite, das würde Leaflets Zeichenfläche verzerren
     attributionControl: false, preferCanvas: false, zoomControl: true,
   });
+  // Seitenfenster (drawer.js): Kamerafahrten landen im freien Teil der Karte
+  window.KarteDrawer?.attach(map);
   if (TILES.sea) seaLayer = new SeaLayer({ pattern: TILES.sea, nativeZoom: NATIVE_ZOOM, minZoom: -2, maxZoom: MAX_ZOOM, tileSize: 512, updateWhenZooming: false, keepBuffer: 1 }).addTo(map);
   map.createPane('interior').style.zIndex = 230;
 
@@ -836,7 +836,6 @@ function selectLocation(li, opts = {}) {
     const b = locationBounds(l.chunks || l.entrances ? li : l.via);
     if (b) map.flyToBounds(b, { padding: [40, 40], maxZoom: 2, duration: 0.6 });
   }
-  if (opts.fromMap && matchMedia('(max-width: 900px)').matches) showMobileChip(li);
 }
 const slug = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 // #ort oder #ort~innenkarte; #pokemon-417 = Fundorte eines Pokémon
@@ -849,15 +848,6 @@ function locationFromHash() {
   return { li: D.locations.findIndex(l => slug(l.en) === h), map };
 }
 
-// Am Handy: kleine Leiste über der Karte mit Sprung zum Panel
-function showMobileChip(li) {
-  const l = D.locations[li];
-  const box = $('hover-name');
-  setupMap.resetHover?.();
-  box.hidden = false;
-  box.innerHTML = `<b>${esc(locName(l))}</b> <button type="button" class="chip-details">${esc(t('details'))} ↓</button>`;
-  box.querySelector('button').addEventListener('click', () => $('side').scrollIntoView({ behavior: 'smooth', block: 'start' }));
-}
 
 // ── Seitenleiste ──────────────────────────────────────────────────────────────
 function renderDirectory() {
@@ -1322,7 +1312,6 @@ function pickResult(e) {
   if (e.type === 'loc') { selectLocation(e.li, { fly: true }); return; }
   if (e.type === 'mon' || e.type === 'nomon') {
     renderMon(e.id, { fly: true });
-    if (matchMedia('(max-width: 900px)').matches) $('side').scrollIntoView({ behavior: 'smooth', block: 'start' });
     return;
   }
   const l = D.locations[e.li];
@@ -1332,7 +1321,6 @@ function pickResult(e) {
   // In einer Höhle oder einem Gebäude: dessen Innenkarte öffnen
   if (entry.map && D.maps?.[entry.map]) openInterior(entry.map, { focus: entry.pos, ref });
   else if (entry.pos) flyToTile(entry.pos[0], entry.pos[1], entry.pos[2]);
-  if (matchMedia('(max-width: 900px)').matches) $('side').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 let searchTimer = null;
 // Spezialkarten für Hoenn/Kanto haben die Seite übernommen (Suche, Sprache, Start) – Sinnoh bleibt aus

@@ -1,0 +1,173 @@
+/* Statistik über alle Runs (stats.js). Rahmen, Kopf und Handy-Vollbild kommen aus chronicle.css (.chron …),
+   hier steht nur der Inhalt. */
+
+.rstat-dialog { width: min(820px, 100%); }
+.rstat-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-right: 4px;
+}
+.rstat-body section { display: flex; flex-direction: column; gap: 8px; }
+.rstat-body h3 {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.rstat-hint { margin: -2px 0 2px; color: var(--color-muted); font-size: 0.76rem; }
+.rstat-empty { margin: 0; padding: 12px 14px; border: 1px dashed var(--card-line); border-radius: 12px; color: var(--color-muted); font-size: 0.84rem; }
+.rstat-body ol, .rstat-body ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+
+/* Vier Zahlen */
+.rstat-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.rstat-tile {
+  --dot: rgb(var(--t-acc2));
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--card-line);
+  border-radius: 14px;
+  background: var(--card-bg);
+}
+.rstat-tile b { font-size: 1.7rem; font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.rstat-tile span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-muted);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.rstat-tile span::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--dot); flex-shrink: 0; }
+.rstat-tile small { margin-top: 2px; color: var(--color-muted); font-size: 0.74rem; line-height: 1.35; }
+.rstat-tile.is-progress { --dot: rgb(var(--t-acc)); }
+.rstat-tile.is-caught   { --dot: rgb(var(--t-f-8ff0a4)); }
+.rstat-tile.is-fallen   { --dot: rgb(var(--t-g-b1b3cc)); }
+.rstat-best { margin: -6px 2px 0; color: var(--color-muted); font-size: 0.82rem; }
+.rstat-best b { color: var(--color-text); }
+
+/* Ranglisten */
+.rstat-rank {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(var(--t-ink), 0.08);
+  color: var(--color-muted);
+  font-size: 0.72rem;
+  font-weight: 900;
+}
+.rstat-name { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.rstat-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9rem; }
+.rstat-name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-muted); font-size: 0.74rem; }
+.rstat-val { display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap; font-size: 0.84rem; font-weight: 800; line-height: 1.25; }
+.rstat-val small, .rstat-val em { color: var(--color-muted); font-size: 0.72rem; font-weight: 700; font-style: normal; }
+.rstat-bar { display: block; height: 8px; border-radius: 999px; background: rgba(var(--t-ink), 0.08); overflow: hidden; }
+.rstat-bar i { display: block; height: 100%; border-radius: inherit; background: var(--bar, rgb(var(--t-f-ff9b8e))); }
+
+.rstat-bars li {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1.3fr) minmax(60px, 1fr) minmax(84px, auto);
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border: 1px solid var(--card-line);
+  border-radius: 12px;
+  background: var(--card-bg);
+}
+.rstat-bars li:first-child .rstat-rank { background: rgba(240, 112, 96, 0.22); color: rgb(var(--t-f-ff9b8e)); }
+
+.rstat-mons li {
+  display: grid;
+  grid-template-columns: 22px 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 10px;
+  border: 1px solid var(--card-line);
+  border-radius: 12px;
+  background: var(--card-bg);
+}
+.rstat-noimg { width: 40px; height: 40px; }
+/* Sprites haben viel leeren Rand: größer zeichnen, als die Spalte breit ist */
+.rstat-mons img { width: 60px; height: 60px; margin: -10px; object-fit: contain; image-rendering: pixelated; }
+.rstat-mons li.is-dead img { filter: grayscale(1); opacity: 0.75; }
+.rstat-rank.r1 { background: rgba(var(--t-acc), 0.25); color: rgb(var(--t-acc)); }
+.rstat-rank.r2 { background: rgba(var(--t-g-b1b3cc), 0.25); color: var(--color-text); }
+.rstat-rank.r3 { background: rgba(205, 127, 50, 0.25); color: rgb(205, 127, 50); }
+
+.rstat-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.rstat-chips span {
+  padding: 4px 10px;
+  border: 1px solid var(--card-line);
+  border-radius: 999px;
+  background: var(--card-bg);
+  font-size: 0.8rem;
+}
+.rstat-chips b { color: rgb(var(--t-f-ff9b8e)); }
+
+/* Alle Runs / Archiv: ein Klick öffnet den Run */
+.rstat-run {
+  --bar: rgb(var(--t-acc2));
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(120px, 190px) 76px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--card-line);
+  border-radius: 14px;
+  background: var(--card-bg);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.rstat-run:hover { border-color: rgba(var(--t-ink), 0.22); background: rgba(var(--t-ink), 0.06); }
+.rstat-run.is-active { border-color: var(--color-accent); cursor: default; }
+.rstat-run.is-win { --bar: rgb(var(--t-acc)); }
+.rstat-run.is-lost { --bar: rgb(var(--t-f-ff9b8e)); }
+.rstat-covers { display: flex; gap: 2px; height: 40px; min-width: 30px; align-items: center; }
+.rstat-covers img { height: 100%; width: auto; max-width: 34px; object-fit: contain; border-radius: 2px; }
+.rstat-run.is-lost .rstat-covers { filter: grayscale(0.7); opacity: 0.8; }
+.rstat-prog { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.rstat-prog small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-muted); font-size: 0.72rem; }
+.rstat-status {
+  justify-self: end;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(var(--t-acc2), 0.14);
+  color: rgb(var(--t-acc2));
+  font-size: 0.7rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.rstat-run.is-win .rstat-status { background: rgba(var(--t-acc), 0.18); color: rgb(var(--t-acc)); }
+.rstat-run.is-lost .rstat-status { background: rgba(240, 112, 96, 0.14); color: rgb(var(--t-f-ff9b8e)); }
+
+@media (max-width: 720px) {
+  .rstat-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .rstat-tile { padding: 10px 12px; }
+  .rstat-tile b { font-size: 1.45rem; }
+  /* eine Zeile je Kampf, der Balken wird nur schmaler */
+  .rstat-bars li { grid-template-columns: 22px minmax(0, 1fr) 52px auto; gap: 8px; padding: 6px 10px; }
+  .rstat-mons li { grid-template-columns: 22px 36px minmax(0, 1fr) auto; gap: 8px; }
+  .rstat-noimg { width: 36px; height: 36px; }
+  .rstat-mons img { width: 54px; height: 54px; margin: -9px; }
+  .rstat-run { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "cov name status" "cov prog prog"; gap: 6px 10px; }
+  .rstat-run .rstat-covers { grid-area: cov; }
+  .rstat-run .rstat-name { grid-area: name; }
+  .rstat-run .rstat-prog { grid-area: prog; }
+  .rstat-run .rstat-status { grid-area: status; }
+}

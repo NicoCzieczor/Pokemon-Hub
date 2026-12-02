@@ -20,7 +20,6 @@
     de: {
       'hero-desc': 'Dein zentraler Anlaufpunkt für Pokémon-Tools &amp; Hilfsmittel.',
       'ai-notice': 'Erstellt mit KI-Unterstützung',
-      'live-test': 'Live-Test (Versuch)',
       'footer': 'Pokémon und alle zugehörigen Namen sind Marken von Nintendo / Game Freak.',
       'backup-export': 'Daten sichern',
       'backup-import': 'Daten laden',
@@ -35,7 +34,7 @@
       'editor-name': 'Save-Editor',
       'editor-desc': 'Pokémon verschieben, Attacken, Items, Sonderbonbons und Geld ändern.',
       'rando-name': 'Randomizer',
-      'rando-desc': 'Ein neues zufälliges Platin oder Omega Rubin würfeln – direkt im Browser.',
+      'rando-desc': 'Ein neues zufälliges Platin, HG/SS oder Omega Rubin würfeln – direkt im Browser.',
       'teambuilder-name': 'Solo Nuzlocke',
       'teambuilder-desc': 'Team zusammenstellen, Typ-Abdeckung und Schwächen prüfen.',
       'duo-name': 'Duo Nuzlocke',
@@ -60,7 +59,6 @@
     en: {
       'hero-desc': 'Your central hub for Pokémon tools &amp; utilities.',
       'ai-notice': 'Built with AI assistance',
-      'live-test': 'Live test (experiment)',
       'footer': 'Pokémon and all related names are trademarks of Nintendo / Game Freak.',
       'backup-export': 'Back up data',
       'backup-import': 'Restore data',
@@ -75,7 +73,7 @@
       'editor-name': 'Save Editor',
       'editor-desc': 'Move Pokémon, change moves, items, Rare Candies and money.',
       'rando-name': 'Randomizer',
-      'rando-desc': 'Roll a new random Platinum or Omega Ruby – right in the browser.',
+      'rando-desc': 'Roll a new random Platinum, HG/SS or Omega Ruby – right in the browser.',
       'teambuilder-name': 'Solo Nuzlocke',
       'teambuilder-desc': 'Build your team, check type coverage and weaknesses.',
       'duo-name': 'Duo Nuzlocke',

@@ -60,6 +60,9 @@ window.BossScene = (function () {
       { id: 'volcano', at: [88, 48, 16, 16], sp: [80, 40] }, { id: 'earth', at: [120, 48, 16, 16], sp: [112, 40] }
     ] }
   };
+  // Gelb (sprites/case-yellow.png, badge-yellow-*.png, tools/build-badges-rb.py mit pokeyellow): derselbe Trainerpass,
+  // aber eigene Gesichter der Arenaleiter und Farben
+  SETS.yellow = { w: 160, h: 72, max: 3, faces: true, badges: SETS.rb.badges.map(function (b) { return { id: 'yellow-' + b.id, at: b.at, sp: b.sp }; }) };
   var set = 'pt', BADGES = SETS.pt.badges;
   // Platin – Glitzern: kleines (zwei Sterne, 32 px, 4 Bilder à 8 Ticks) taucht ab und zu auf einem blanken Orden auf,
   // großes (vier Sterne, 64 px, 4 Bilder à 4 Ticks, 8 px weiter links) beim Polieren und auf dem gewählten Kampf.

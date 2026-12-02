@@ -1,5 +1,6 @@
 /*
- * pt-edit.js – Pokémon, Geld und Münzen in einem Platin-Spielstand ändern (für den Save-Editor).
+ * pt-edit.js – Pokémon, Geld und Münzen in einem Platin- oder HeartGold/SoulSilver-Spielstand ändern (für den
+ * Save-Editor). Die Positionen kommen je Spiel aus PtSave (block.layout).
  *
  * Ein Pokémon wird entschlüsselt (PtSave.decryptPK4), geändert, wieder verschlüsselt (PtSave.encryptPK4)
  * und an dieselbe Stelle geschrieben. Danach wird die Prüfsumme des Blocks neu berechnet – Team und
@@ -9,6 +10,13 @@
  * Offsets im Pokémon (entschlüsselt) nach PKHeX (PK4): 0x0A Item, 0x14 Freundschaft,
  * 0x28 Attacken (4 × u16), 0x30 AP, 0x34 AP-Plus. Trainer: 0x14 Geld (u32), 0x20 Münzen (u16).
  * Benötigt PtSave (pt-save.js) und für die AP der Attacken PT_DATA.moveInfo.
+ *
+ * HG/SS: Wer eine Box ändert, setzt ihr Bit in den „geänderten Boxen“ (layout.boxFlags) – sonst schreibt das Spiel
+ * sie beim nächsten Speichern nicht in die andere Hälfte, und ein Speichern später verwirft es den Stand.
+ * Neue Pokémon bekommen die Edition aus dem Spielstand (7/8), Aprikoko-Bälle (17–24) in 0x86 und Johto-/Kanto-
+ * Fangorte in 0x46 (der Diamant/Perl-Platz 0x80 bekommt dann „Fernes Land“, 3002 – wie im Spiel).
+ * Diamant/Perl schreibt Fangort und Ball nur in die alten Plätze (0x80, 0x83); die Edition (10/11) steht nicht im
+ * Spielstand – genommen wird die der eigenen Team-Pokémon (sonst Diamant).
  */
 (function (root, factory) {
   var api = factory(root.PtSave || (typeof require === 'function' ? require('./pt-save.js') : null));
@@ -25,18 +33,28 @@
   function w16(b, o, v) { b[o] = v & 0xFF; b[o + 1] = (v >>> 8) & 0xFF; }
   function w32(b, o, v) { b[o] = v & 0xFF; b[o + 1] = (v >>> 8) & 0xFF; b[o + 2] = (v >>> 16) & 0xFF; b[o + 3] = (v >>> 24) & 0xFF; }
 
+  // Positionen eines Blocks (ohne Angabe – z. B. in Tests nachgebaute Blöcke – wie Platin)
+  function lay(block) { return block.layout || PtSave.LAYOUTS.pt; }
+
   // Wo liegt das Pokémon? where wie in PtSave.parse: { area: 'party', slot } oder { area: 'box', box, slot }
   function place(buffer, where) {
     var L = PtSave.LAYOUT;
     if (where.area === 'party') {
       var g = PtSave.generalBlock(buffer);
-      return g && { block: g, offset: g.offset + L.party + where.slot * L.sizeParty, size: L.sizeParty };
+      return g && { block: g, offset: g.offset + lay(g).party + where.slot * L.sizeParty, size: L.sizeParty };
     }
     if (where.area === 'box') {
       var s = PtSave.storageBlock(buffer);
-      return s && { block: s, offset: s.offset + 4 + (where.box * L.boxSlots + where.slot) * L.sizeStored, size: L.sizeStored };
+      return s && { block: s, offset: s.offset + PtSave.boxOffset(lay(s), where.box, where.slot), size: L.sizeStored, box: where.box };
     }
     return null;
+  }
+  // HG/SS: Box als geändert markieren (Storage-Block, u32 mit einem Bit je Box)
+  function markBox(s, box) {
+    var at = lay(s).boxFlags;
+    if (at == null) return;
+    var o = s.offset + at, v = (u32(s.bytes, o) | (1 << box)) >>> 0;
+    w32(s.bytes, o, v);
   }
 
   // Entschlüsselte Daten (136 bzw. 236 Byte) oder null
@@ -52,14 +70,15 @@
   function editMon(buffer, where, fn) {
     var copy = new Uint8Array(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer));
     var p = place(copy, where);
-    if (!p) throw new Error('Kein Platin-Spielstand');
+    if (!p) throw new Error('Kein Spielstand von Platin, Diamant/Perl oder HG/SS');
     // Beschädigter Block: nicht ändern – die neue Prüfsumme würde die übrigen kaputten Daten als gültig ausgeben
     if (!p.block.valid) throw new Error('Dieser Teil des Spielstands ist beschädigt');
     var r = PtSave.decryptPK4(p.block.bytes, p.offset, p.size);
     if (!r || !r.checksumOk) throw new Error('Pokémon nicht lesbar');
     fn(r.data);
     p.block.bytes.set(PtSave.encryptPK4(r.data), p.offset);
-    PtSave.writeChecksum(p.block.bytes, p.block.offset, p.block.size);
+    if (where.area === 'box') markBox(p.block, where.box);
+    PtSave.writeChecksum(p.block.bytes, p.block.offset, p.block.size, p.block.footer);
     return copy;
   }
 
@@ -84,10 +103,10 @@
   function editTrainer(buffer, fn) {
     var copy = new Uint8Array(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer));
     var g = PtSave.generalBlock(copy);
-    if (!g) throw new Error('Kein Platin-Spielstand');
+    if (!g) throw new Error('Kein Spielstand von Platin, Diamant/Perl oder HG/SS');
     if (!g.valid) throw new Error('Dieser Teil des Spielstands ist beschädigt');
-    fn(g.bytes, g.offset + PtSave.LAYOUT.trainer);
-    PtSave.writeChecksum(g.bytes, g.offset, g.size);
+    fn(g.bytes, g.offset + lay(g).trainer);
+    PtSave.writeChecksum(g.bytes, g.offset, g.size, g.footer);
     return copy;
   }
   function setMoney(buffer, v) {
@@ -104,7 +123,12 @@
   function u32(b, o) { return (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0; }
   function fail(code, msg) { var e = new Error(msg); e.code = code; return e; }
 
-  function toStored(dec) { return dec.slice(0, PtSave.LAYOUT.sizeStored); }
+  // In die Box: ohne Kampfdaten; HG/SS setzt dabei die Laune beim Spaziergang (0x87) zurück
+  function toStored(dec, layout) {
+    var d = dec.slice(0, PtSave.LAYOUT.sizeStored);
+    if (layout && layout.game === 'hgss') d[0x87] = 0;
+    return d;
+  }
   function toParty(dec, D) {
     var L = PtSave.LAYOUT, d = new Uint8Array(L.sizeParty);
     d.set(dec.subarray(0, L.sizeStored));
@@ -132,33 +156,33 @@
     var copy = new Uint8Array(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer));
     var L = PtSave.LAYOUT;
     var g = PtSave.generalBlock(copy), s = PtSave.storageBlock(copy);
-    if (!g || !s) throw new Error('Kein Platin-Spielstand');
+    if (!g || !s) throw new Error('Kein Spielstand von Platin, Diamant/Perl oder HG/SS');
     if ((party && !g.valid) || (box && !s.valid)) throw fail('broken', 'Dieser Teil des Spielstands ist beschädigt');
-    var countAt = g.offset + L.party - 4, team = [];
+    var G = lay(g), countAt = g.offset + G.party - 4, team = [];
     for (var i = 0; party && i < Math.min(g.bytes[countAt], 6); i++) {
-      var r = PtSave.decryptPK4(g.bytes, g.offset + L.party + i * L.sizeParty, L.sizeParty);
+      var r = PtSave.decryptPK4(g.bytes, g.offset + G.party + i * L.sizeParty, L.sizeParty);
       if (!r || !r.checksumOk || !u16(r.data, 0x08)) throw fail('broken', 'Ein Team-Pokémon ist nicht lesbar');
       team.push(r.data);
     }
-    var boxOff = function (w) { return s.offset + 4 + (w.box * L.boxSlots + w.slot) * L.sizeStored; };
+    var boxOff = function (w) { return s.offset + PtSave.boxOffset(lay(s), w.box, w.slot); };
     return {
-      copy: copy, g: g, team: team,
+      copy: copy, g: g, team: team, layout: G,
       read: function (w) {
         var r = PtSave.decryptPK4(s.bytes, boxOff(w), L.sizeStored);
         if (r && !r.checksumOk) throw fail('broken', 'Ein Box-Pokémon ist nicht lesbar');
         return r && u16(r.data, 0x08) ? r.data : null;   // Art 0 = leerer Platz
       },
-      write: function (w, dec) { s.bytes.set(dec ? PtSave.encryptPK4(dec) : blank(L.sizeStored), boxOff(w)); },
+      write: function (w, dec) { s.bytes.set(dec ? PtSave.encryptPK4(dec) : blank(L.sizeStored), boxOff(w)); markBox(s, w.box); },
       commit: function (keepRule) {
         if (party) {
           if (!keepRule && !team.some(canBattle)) throw fail('last', 'Kein kampffähiges Pokémon im Team');
           for (var k = 0; k < 6; k++) {
-            g.bytes.set(k < team.length ? PtSave.encryptPK4(team[k]) : blank(L.sizeParty), g.offset + L.party + k * L.sizeParty);
+            g.bytes.set(k < team.length ? PtSave.encryptPK4(team[k]) : blank(L.sizeParty), g.offset + G.party + k * L.sizeParty);
           }
           g.bytes[countAt] = team.length;
-          PtSave.writeChecksum(g.bytes, g.offset, g.size);
+          PtSave.writeChecksum(g.bytes, g.offset, g.size, g.footer);
         }
-        if (box) PtSave.writeChecksum(s.bytes, s.offset, s.size);
+        if (box) PtSave.writeChecksum(s.bytes, s.offset, s.size, s.footer);
         return copy;
       }
     };
@@ -183,14 +207,14 @@
       var mon = team[from.slot], other = io.read(to);
       if (hasMail(mon)) throw fail('mail', 'Pokémon mit Brief');
       if (other) team[from.slot] = toParty(other, D); else team.splice(from.slot, 1);
-      io.write(to, toStored(mon));
+      io.write(to, toStored(mon, io.layout));
       where = to;
     } else if (to.area === 'party') {
       var got = io.read(from);
       if (!got) throw fail('empty', 'Kein Pokémon');
       if (to.slot < team.length) {
         if (hasMail(team[to.slot])) throw fail('mail', 'Pokémon mit Brief');
-        io.write(from, toStored(team[to.slot]));
+        io.write(from, toStored(team[to.slot], io.layout));
         team[to.slot] = toParty(got, D);
         where = to;
       } else {
@@ -243,12 +267,13 @@
 
   // Neues Pokémon (entschlüsselt, 136 Byte); Trainer (OT, ID, Sprache) aus dem Spielstand.
   // opts: species, level, moves [ids], ivs 'random'|'perfect', nature (0–24), gender (0 ♂, 1 ♀), ability (0/1),
-  // shiny, ball (Item 1–16), location (Fangort-ID), date [J, M, T], rand (Zufall 0–1, für Tests)
+  // shiny, ball (Ball-Nummer 1–16, HG/SS bis 24), location (Fangort-ID), date [J, M, T], rand (Zufall 0–1, für Tests)
   function createMon(buffer, opts, D) {
     var L = PtSave.LAYOUT, rand = opts.rand || Math.random;
     var g = PtSave.generalBlock(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer));
-    if (!g) throw new Error('Kein Platin-Spielstand');
-    var T = g.offset + L.trainer, tid = u16(g.bytes, T + 0x10), sid = u16(g.bytes, T + 0x12);
+    if (!g) throw new Error('Kein Spielstand von Platin, Diamant/Perl oder HG/SS');
+    var G = lay(g), hgss = G.game === 'hgss', dp = G.game === 'dp';
+    var T = g.offset + G.trainer, tid = u16(g.bytes, T + 0x10), sid = u16(g.bytes, T + 0x12);
     var otGender = g.bytes[T + 0x18] & 1, language = g.bytes[T + 0x19] || 5;
     var species = opts.species, level = Math.max(1, Math.min(100, Math.round(opts.level) || 1));
     var p = PtSave.personalEntry(D, species, 0);
@@ -286,17 +311,32 @@
     w32(d, 0x38, iv.reduce(function (v, x, i) { return v | (x << (i * 5)); }, 0) >>> 0);
     d[0x40] = genderOf(pid) << 1;
     var loc = opts.location || 0;
-    w16(d, 0x46, loc);                                       // Fangort (Platin) …
-    w16(d, 0x80, loc);                                       // … und für Diamant/Perl
+    w16(d, 0x46, dp ? 0 : loc);                              // Fangort (Platin, HG/SS) …
+    // … und für Diamant/Perl; Orte, die es dort nicht gibt, schreibt HG/SS als „Fernes Land“ (3002)
+    w16(d, 0x80, hgss && loc > 111 && loc < 2000 ? 3002 : loc);
     var names = D.text[language === 5 ? 'de' : 'en'].species;
     d.set(encodeName(D, names[species].toUpperCase(), 22), 0x48);
-    d[0x5F] = 12;                                            // Herkunft: Platin
+    // Herkunft: Platin (12) bzw. die Edition aus dem Spielstand (7 HeartGold, 8 SoulSilver; Diamant/Perl: 10/11 wie
+    // die eigenen Team-Pokémon)
+    d[0x5F] = hgss ? (g.bytes[T + 0x1C] === 8 ? 8 : 7) : dp ? ownVersion(g, G, tid, sid) : 12;
     d.set(g.bytes.subarray(T, T + 16), 0x68);                // OT-Name wie im Spielstand
     var date = opts.date || (function (t) { return [t.getFullYear(), t.getMonth() + 1, t.getDate()]; })(new Date());
     d[0x7B] = date[0] - 2000; d[0x7C] = date[1]; d[0x7D] = date[2];
-    d[0x83] = opts.ball >= 1 && opts.ball <= 16 ? opts.ball : 4;
+    var ball = opts.ball >= 1 && opts.ball <= G.maxBall ? opts.ball : 4;
+    d[0x83] = ball <= 16 ? ball : 4;                         // Ball für Diamant/Perl/Platin (Aprikoko-Bälle: Pokéball)
+    if (hgss) d[0x86] = ball;                                // HG/SS: der echte Ball (17–24 Aprikoko- und Turnierball)
     d[0x84] = (level & 0x7F) | (otGender << 7);
     return d;
+  }
+
+  // Diamant oder Perl? Die Herkunft der eigenen Team-Pokémon (gleiche ID/SID); ohne Treffer Diamant (10)
+  function ownVersion(g, G, tid, sid) {
+    var votes = { 10: 0, 11: 0 }, count = Math.min(g.bytes[g.offset + G.party - 4], 6);
+    for (var i = 0; i < count; i++) {
+      var r = PtSave.decryptPK4(g.bytes, g.offset + G.party + i * PtSave.LAYOUT.sizeParty, PtSave.LAYOUT.sizeParty);
+      if (r && r.checksumOk && u16(r.data, 0x0C) === tid && u16(r.data, 0x0E) === sid && votes[r.data[0x5F]] != null) votes[r.data[0x5F]]++;
+    }
+    return votes[11] > votes[10] ? 11 : 10;
   }
 
   // Neues Pokémon auf einen freien Platz legen (Team: ans Ende) und im Pokédex als gesehen + gefangen eintragen.
@@ -312,7 +352,7 @@
       io.write(to, dec);
     }
     // Pokédex: 4 Byte Kopf, dann je 0x40 Byte Bits für gefangen, gesehen, zuerst gesehenes und zweites Geschlecht
-    var X = io.g.offset + PtSave.LAYOUT.dex + 4, idx = u16(dec, 0x08) - 1, at = idx >> 3, bit = 1 << (idx & 7);
+    var X = io.g.offset + io.layout.dex + 4, idx = u16(dec, 0x08) - 1, at = idx >> 3, bit = 1 << (idx & 7);
     var b = io.g.bytes, newSeen = !(b[X + 0x40 + at] & bit), female = ((dec[0x40] >> 1) & 3) === 1;
     b[X + at] |= bit;
     b[X + 0x40 + at] |= bit;

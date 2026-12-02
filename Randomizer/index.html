@@ -45,7 +45,7 @@
 
 <header class="page-head">
   <h1><span data-i18n="title1">Rando</span><span class="accent" data-i18n="title2">mizer</span> <span class="game-badge" data-i18n="gameBadge">Platin</span></h1>
-  <p data-i18n="subtitle">Verloren? Würfel dir ein neues zufälliges Platin oder Omega Rubin / Alpha Saphir – direkt hier im Browser. Was gewürfelt wird, wählst du vorher selbst aus.</p>
+  <p data-i18n="subtitle">Verloren? Würfel dir ein neues zufälliges Platin, HeartGold / SoulSilver oder Omega Rubin / Alpha Saphir – direkt hier im Browser. Was gewürfelt wird, wählst du vorher selbst aus.</p>
 </header>
 
 <input type="file" id="rom-input" accept=".nds,.3ds,.cxi,.cci" hidden>
@@ -66,7 +66,7 @@
           </svg>
         </span>
         <span class="drop-title" data-i18n="dropTitle">Original-ROM hier reinziehen oder antippen</span>
-        <span class="drop-sub" data-i18n="dropSub">Die unveränderte Spiel-Datei: Platin (.nds, ca. 128 MB) oder Omega Rubin / Alpha Saphir (.3ds/.cxi, entschlüsselt, ca. 2 GB). Sie wird nur auf diesem Gerät gespeichert – nichts wird hochgeladen.</span>
+        <span class="drop-sub" data-i18n="dropSub">Die unveränderte Spiel-Datei: Platin oder HeartGold / SoulSilver (.nds, ca. 128 MB) bzw. Omega Rubin / Alpha Saphir (.3ds/.cxi, entschlüsselt, ca. 2 GB). Sie wird nur auf diesem Gerät gespeichert – nichts wird hochgeladen.</span>
       </button>
       <div class="rom-card" id="rom-card" hidden></div>
       <p class="msg msg-warn" id="rom-warn" hidden></p>
@@ -117,6 +117,23 @@
       <p class="msg msg-warn" id="run-need" data-i18n="runNeed" hidden>Noch ist nichts gewählt. Öffne oben „Einstellungen“ und wähle aus, was gewürfelt werden soll – oder lade dort eine Einstellungsdatei (.rnqs).</p>
       <p class="msg msg-warn" id="run-mobile" data-i18n="runMobile" hidden>Am Handy reicht der Speicher dafür oft nicht – am besten am PC würfeln.</p>
       <p class="msg msg-error" id="run-error" hidden></p>
+      <!-- Frühere Würfe: Seed und Einstellungen – genau so nochmal würfeln oder nur das Spoiler-Log -->
+      <details class="rs rh" id="rh" hidden>
+        <summary>
+          <span class="rs-icon rh-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 7v5l3 2"/></svg>
+          </span>
+          <span class="rs-sum">
+            <b data-i18n="histTitle">Frühere Würfe</b>
+            <small id="rh-status"></small>
+          </span>
+          <span class="rs-open" data-i18n="histOpen">Anzeigen</span>
+        </summary>
+        <div class="rs-body">
+          <p class="rs-note" data-i18n="histNote"></p>
+          <ul class="rh-list" id="rh-list"></ul>
+        </div>
+      </details>
     </div>
   </li>
 
@@ -131,6 +148,47 @@
   </li>
 </ol>
 
+<!-- Spiel teilen: Code (Seed + Einstellungen, share.js) oder Patch gegen die Original-ROM (bps.js) -->
+<details class="rs share" id="share">
+  <summary>
+    <span class="rs-icon rh-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
+    </span>
+    <span class="rs-sum">
+      <b data-i18n="shareTitle">Spiel teilen</b>
+      <small data-i18n="shareSub">Gib einem Freund genau dein Spiel – oder hol dir seins</small>
+    </span>
+    <span class="rs-open" data-i18n="shareOpen">Anzeigen</span>
+  </summary>
+  <div class="rs-body">
+    <p class="msg msg-warn" id="share-need" data-i18n="shareNeedRom" hidden></p>
+    <section class="share-part">
+      <h3 data-i18n="shareCodeTitle">Mit Code</h3>
+      <p class="rs-note" data-i18n="shareCodeText"></p>
+      <div class="share-row">
+        <input type="text" id="share-code" spellcheck="false" autocomplete="off" autocapitalize="off">
+        <button type="button" class="small-btn" id="share-code-go" data-i18n="shareCodeGo">Mit diesem Code würfeln</button>
+      </div>
+      <div class="btn-row"><button type="button" class="small-btn" id="share-log" data-i18n="shareLog">Spoiler-Log wählen</button></div>
+      <p class="rs-msg" id="share-code-msg" hidden></p>
+    </section>
+    <section class="share-part">
+      <h3 data-i18n="sharePatchTitle">Mit Patch</h3>
+      <p class="rs-note" data-i18n="sharePatchText"></p>
+      <p class="rs-note" id="share-oras" data-i18n="sharePatchOras" hidden></p>
+      <div class="btn-row">
+        <button type="button" class="small-btn" id="share-make" data-i18n="sharePatchMake">Patch aus gewürfelter .nds erstellen</button>
+        <button type="button" class="small-btn" id="share-apply" data-i18n="sharePatchApply">Patch (.bps) einwerfen</button>
+      </div>
+      <p class="rs-msg" id="share-patch-msg" hidden></p>
+    </section>
+    <p class="rs-note" data-i18n="shareNote"></p>
+  </div>
+</details>
+<input type="file" id="share-nds-input" accept=".nds" hidden>
+<input type="file" id="share-bps-input" accept=".bps" hidden>
+<input type="file" id="share-log-input" accept=".txt,.log" hidden>
+
 <p class="foot-note" data-i18n="footNote">Gewürfelt wird mit dem <a href="https://github.com/Ajarmar/universal-pokemon-randomizer-zx" target="_blank" rel="noopener">Universal Pokémon Randomizer ZX</a> 4.6.1 (GPL-3.0, <a href="https://github.com/Ajarmar/universal-pokemon-randomizer-zx/tree/v4.6.1" target="_blank" rel="noopener">Quellcode</a>), im Browser ausgeführt mit <a href="https://cheerpj.com/" target="_blank" rel="noopener">CheerpJ</a>. Deine ROM verlässt dein Gerät nicht.</p>
 
 </div>
@@ -144,6 +202,8 @@
 <script src="../Bosse/oras-rom.js"></script>
 <script src="cxi-build.js"></script>
 <script src="rnqs.js"></script>
+<script src="share.js"></script>
+<script src="bps.js"></script>
 <script src="options.js"></script>
 <script src="editor.js"></script>
 <script src="../scene.js"></script>

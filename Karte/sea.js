@@ -108,8 +108,11 @@ window.SeaScene = (function () {
     }).join('') + '</div>' +
     '<div class="km-glints" aria-hidden="true"></div>' +
     '<div class="km-glow" aria-hidden="true"></div>' +
-    '<div class="km-shore" aria-hidden="true"><svg class="km-surf" shape-rendering="crispEdges">' +
-      '<rect class="km-wave"/><rect class="km-wave"/><rect class="km-wave"/><rect class="km-foam"/><rect class="km-foam km-foam--b"/></svg></div>' +
+    // Jede Welle ist ein eigenes SVG (sea.css skaliert und blendet es als fertige Ebene), der Schaum liegt obenauf
+    '<div class="km-shore" aria-hidden="true">' + [1, 2, 3].map(function (i) {
+      return '<svg class="km-surf km-wave-svg km-wave-svg--' + i + '" shape-rendering="crispEdges"><rect class="km-wave"/></svg>';
+    }).join('') +
+      '<svg class="km-surf km-foam-svg" shape-rendering="crispEdges"><rect class="km-foam"/><rect class="km-foam km-foam--b"/></svg></div>' +
     '<div class="km-pod"></div>' +
     '<div class="km-air" aria-hidden="true"></div>' +
     '<svg class="km-line" aria-hidden="true"><path class="km-string"/><path class="km-rod"/></svg>' +
@@ -120,7 +123,7 @@ window.SeaScene = (function () {
   var el = {
     glints: root.querySelector('.km-glints'),
     shore: root.querySelector('.km-shore'),
-    surf: root.querySelector('.km-surf'),
+    surf: root.querySelector('.km-foam-svg'),
     glow: root.querySelector('.km-glow'),
     pod: root.querySelector('.km-pod'),
     rod: root.querySelector('.km-rod'),
@@ -228,14 +231,16 @@ window.SeaScene = (function () {
   // Wellen, die von außen heranlaufen (sea.css skaliert sie von --fx/--fy auf --nx/--ny)
   function surf(w, h) {
     var small = matchMedia('(max-width: 720px)').matches, rr = small ? 22 : 28;
-    el.surf.setAttribute('width', w + 2 * SURF);
-    el.surf.setAttribute('height', h + 2 * SURF);
+    el.shore.querySelectorAll('.km-surf').forEach(function (svg) {
+      svg.setAttribute('width', w + 2 * SURF);
+      svg.setAttribute('height', h + 2 * SURF);
+    });
     var ring = function (node, off) {
       node.setAttribute('x', SURF - off); node.setAttribute('y', SURF - off);
       node.setAttribute('width', w + 2 * off); node.setAttribute('height', h + 2 * off);
       node.setAttribute('rx', rr + off);
     };
-    el.surf.querySelectorAll('.km-wave').forEach(function (n) { ring(n, 6); });
+    el.shore.querySelectorAll('.km-wave').forEach(function (n) { ring(n, 6); });
     var foam = el.surf.querySelectorAll('.km-foam');
     ring(foam[0], 5);
     ring(foam[1], 10);
@@ -244,12 +249,17 @@ window.SeaScene = (function () {
     s.setProperty('--fy', (1 + 96 / (h + 12)).toFixed(4));
   }
 
-  // Glitzern auf dem Wasser, bei Nacht und Abendrot dazu ein Lichtstreifen (Mond bzw. Sonne) rechts
+  // Glitzern auf dem Wasser, bei Nacht und Abendrot dazu ein Lichtstreifen (Mond bzw. Sonne) rechts.
+  // Die Punkte blitzen in wenigen Gruppen gemeinsam auf (eine gestufte Animation je Gruppe, sea.css): ~90 einzeln
+  // animierte Punkte ließen den Browser die ganze Seite in jedem Bild neu zeichnen – 60-mal pro Sekunde, auch im
+  // Leerlauf – und die Karte ruckelte beim Schieben. So entsteht nur bei jedem Sprung ein neues Bild.
+  var GLINT_GROUPS = 5;
   function glints() {
-    var n = Math.round(clamp(vw * vh / 42000, 14, 90)), html = '';
+    var n = Math.round(clamp(vw * vh / 42000, 14, 90)), groups = [];
+    for (var g = 0; g < GLINT_GROUPS; g++) groups.push('');
     var add = function (x, y, streak) {
-      html += '<i class="km-glint' + (streak ? ' is-streak' : '') + (Math.random() < 0.3 ? ' is-big' : '') +
-        '" style="left:' + Math.round(x) + 'px;top:' + Math.round(y) + 'px;animation-delay:' + (-rand(0, 6)).toFixed(2) + 's;animation-duration:' + rand(2.4, 5).toFixed(2) + 's"></i>';
+      groups[Math.floor(Math.random() * GLINT_GROUPS)] += '<i class="km-glint' + (streak ? ' is-streak' : '') + (Math.random() < 0.3 ? ' is-big' : '') +
+        '" style="left:' + Math.round(x) + 'px;top:' + Math.round(y) + 'px"></i>';
     };
     for (var i = 0; i < n; i++) add(rand(0, vw), rand(0, vh));
     var sx = side.right > 120 ? side.cr : vw * 0.85, sw = clamp(side.right * 0.22, 26, 90);
@@ -259,7 +269,9 @@ window.SeaScene = (function () {
       var y = rand(0, vh), spread = sw * (0.4 + 0.6 * y / vh);   // nach unten breiter, wie ein Lichtweg auf Wellen
       add(sx + rand(-1, 1) * spread, y, true);
     }
-    el.glints.innerHTML = html;
+    el.glints.innerHTML = groups.map(function (html, g) {
+      return '<div class="km-glint-g" style="animation-duration:' + (2.7 + g * 0.6).toFixed(1) + 's;animation-delay:' + (-rand(0, 5)).toFixed(2) + 's">' + html + '</div>';
+    }).join('');
   }
 
   function layout() {

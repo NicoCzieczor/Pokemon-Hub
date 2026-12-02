@@ -44,6 +44,14 @@ const I18N = {
     pokemonSearchPlaceholder: 'Nach Pokémon suchen...',
     locationPlaceholder: 'Alle Pokémon aus dem Spiel',
     eliteChampion: 'Top Vier / Champion',
+    allFightsDone: 'Alle Kämpfe geschafft',
+    allFightsDoneSub: 'Der Run ist gewonnen',
+    chronicle: 'Chronik',
+    chronicleTitle: 'Chronik und Bild des Runs',
+    stats: 'Statistik',
+    statsTitle: 'Statistik über alle Runs',
+    runWonBadge: 'Run gewonnen',
+    runLostBadge: 'Run verloren',
     typePrefix: 'Typ',
     checkpointProgress: 'Checkpoints',
     confirmReset: 'Alle Runs wirklich löschen?',
@@ -165,6 +173,14 @@ const I18N = {
     pokemonSearchPlaceholder: 'Search Pokémon...',
     locationPlaceholder: 'All Pokémon from the game',
     eliteChampion: 'Elite Four / Champion',
+    allFightsDone: 'All battles won',
+    allFightsDoneSub: 'The run is won',
+    chronicle: 'Chronicle',
+    chronicleTitle: 'Chronicle and picture of the run',
+    stats: 'Stats',
+    statsTitle: 'Statistics across all runs',
+    runWonBadge: 'Run won',
+    runLostBadge: 'Run lost',
     typePrefix: 'Type',
     checkpointProgress: 'Checkpoints',
     confirmReset: 'Really delete all runs?',
@@ -266,7 +282,7 @@ const GAME_LABELS_EN = {
   'heartgold-soulsilver': 'HeartGold / SoulSilver',
   'rubin-saphir': 'Ruby / Sapphire',
   smaragd: 'Emerald',
-  'omega-rot-alpha-saphir': 'OmegaRuby / AlphaSapphire',
+  'omega-rot-alpha-saphir': 'Omega Ruby / Alpha Sapphire',
   'diamant-perl': 'Diamond / Pearl',
   platin: 'Platinum',
   bdsp: 'BD / SP',
@@ -474,7 +490,7 @@ const LEVEL_CAPS = {
     { name: 'Misty', type: 'Wasser', cap: 21 },
     { name: 'Surge', type: 'Elektro', cap: 28 },
     { name: 'Erika', type: 'Pflanze', cap: 32 },
-    { name: 'Koga', type: 'Gift', cap: 43 },
+    { name: 'Koga', type: 'Gift', cap: 50 },
     { name: 'Sabrina', type: 'Psycho', cap: 50 },
     { name: 'Pyro', type: 'Feuer', cap: 54 },
     { name: 'Giovanni', type: 'Boden', cap: 55 },
@@ -590,20 +606,21 @@ const LEVEL_CAPS = {
     { name: 'Drake', cap: 55 },
     { name: 'Champion Wallace', cap: 58 },
   ]},
-  'omega-rot-alpha-saphir': { label: 'Omega Rot / Alpha Saphir', entries: [
-    { name: 'Roxanne', type: 'Gestein', cap: 15 },
-    { name: 'Brawly', type: 'Kampf', cap: 19 },
-    { name: 'Wattson', type: 'Elektro', cap: 24 },
-    { name: 'Flannery', type: 'Feuer', cap: 29 },
-    { name: 'Norman', type: 'Normal', cap: 31 },
-    { name: 'Winona', type: 'Flug', cap: 33 },
-    { name: 'Tate & Liza', type: 'Psycho', cap: 43 },
+  // Level-Caps aus der ROM (höchstes Level im Team des Leiters) – dieselben Werte wie Duo/level-caps.js, nicht die der GBA-Spiele
+  'omega-rot-alpha-saphir': { label: 'Omega Rubin / Alpha Saphir', entries: [
+    { name: 'Roxanne', type: 'Gestein', cap: 14 },
+    { name: 'Brawly', type: 'Kampf', cap: 16 },
+    { name: 'Wattson', type: 'Elektro', cap: 21 },
+    { name: 'Flannery', type: 'Feuer', cap: 28 },
+    { name: 'Norman', type: 'Normal', cap: 30 },
+    { name: 'Winona', type: 'Flug', cap: 35 },
+    { name: 'Tate & Liza', type: 'Psycho', cap: 45 },
     { name: 'Wallace', type: 'Wasser', cap: 46 },
-    { name: 'Sidney', cap: 50 },
-    { name: 'Phoebe', cap: 52 },
-    { name: 'Glacia', cap: 53 },
+    { name: 'Sidney', cap: 52 },
+    { name: 'Phoebe', cap: 53 },
+    { name: 'Glacia', cap: 54 },
     { name: 'Drake', cap: 55 },
-    { name: 'Champion Steven', cap: 58 },
+    { name: 'Champion Steven', cap: 59 },
   ]},
   'diamant-perl': { label: 'Diamant / Perl', entries: [
     { name: 'Roark', type: 'Gestein', cap: 14 },
@@ -1903,6 +1920,11 @@ const state = {
   encounters: [],
   graveyard: [],
   notes: '',
+  // Für die Chronik (chronicle.js): Beginn, Zeitpunkt je geschafftem Kampf, festgehaltene Momente, Ende des Runs
+  startedAt: null,
+  cpAt: [],
+  moments: [],
+  ended: null,
 };
 
 let allRuns = [];
@@ -2013,7 +2035,8 @@ function toggleLanguage() {
 const RUNS_KEY = 'pokemon-run-dashboard-runs';
 
 function freshRun() {
-  return { runName: '', game: 'karmesin-purpur', checkpoint: 0, randomizer: false, eeveeException: false, encounters: [], graveyard: [], notes: '' };
+  return { runName: '', game: 'karmesin-purpur', checkpoint: 0, randomizer: false, eeveeException: false, encounters: [], graveyard: [], notes: '',
+    startedAt: null, cpAt: [], moments: [], ended: null };
 }
 
 function coerceRun(data) {
@@ -2024,6 +2047,10 @@ function coerceRun(data) {
   run.encounters = Array.isArray(run.encounters) ? run.encounters : [];
   run.graveyard = Array.isArray(run.graveyard) ? run.graveyard : [];
   run.notes = typeof run.notes === 'string' ? run.notes : '';
+  run.startedAt = Number(run.startedAt) || null;
+  run.cpAt = Array.isArray(run.cpAt) ? run.cpAt : [];
+  run.moments = Array.isArray(run.moments) ? run.moments.filter(m => m && typeof m.text === 'string') : [];
+  run.ended = run.ended && (run.ended.result === 'win' || run.ended.result === 'lost') ? run.ended : null;
   return run;
 }
 
@@ -2037,6 +2064,10 @@ function applyRun(run) {
   state.encounters = r.encounters;
   state.graveyard = r.graveyard;
   state.notes = r.notes;
+  state.startedAt = r.startedAt;
+  state.cpAt = r.cpAt;
+  state.moments = r.moments;
+  state.ended = r.ended;
 }
 
 function renderRunSelect() {
@@ -2047,9 +2078,16 @@ function renderRunSelect() {
     const coverHtml = covers.length > 0
       ? `<div class="run-tab-cover">${covers.map(url => `<img src="${url}" alt="" loading="lazy">`).join('')}</div>`
       : '';
-    return `<button class="run-tab${i === activeRunIdx ? ' is-active' : ''}" data-run-idx="${i}" type="button">
+    // Beendete Runs (Archiv der Statistik): kleines Abzeichen – Krone = gewonnen, Kreuz = verloren
+    const result = (i === activeRunIdx ? state : r).ended?.result;
+    const badge = result === 'win' || result === 'lost'
+      ? `<span class="run-tab-end is-${result}" title="${escapeHtml(t(result === 'win' ? 'runWonBadge' : 'runLostBadge'))}" aria-label="${escapeHtml(t(result === 'win' ? 'runWonBadge' : 'runLostBadge'))}">${result === 'win'
+        ? '<svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M3 8l4.5 3.5L12 5l4.5 6.5L21 8l-2 11H5z"/></svg>'
+        : '<svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'}</span>`
+      : '';
+    return `<button class="run-tab${i === activeRunIdx ? ' is-active' : ''}${result ? ' is-ended is-' + result : ''}" data-run-idx="${i}" type="button">
       ${coverHtml}
-      <span class="run-tab-name">${escapeHtml(r.runName || gameLabel(r.game || 'karmesin-purpur'))}</span>
+      <span class="run-tab-name">${escapeHtml(r.runName || gameLabel(r.game || 'karmesin-purpur'))}</span>${badge}
     </button>`;
   }).join('');
   const delBtn = document.getElementById('run-delete-btn');
@@ -2115,6 +2153,7 @@ function createNewRun(game, name) {
   const run = freshRun();
   run.game = game || 'karmesin-purpur';
   run.runName = name || gameLabel(run.game);
+  run.startedAt = Date.now();
   allRuns.push(run);
   activeRunIdx = allRuns.length - 1;
   applyRun(run);
@@ -2212,12 +2251,19 @@ function load() {
 
 function renderCheckpointOptions() {
   const game = LEVEL_CAPS[state.game];
-  const maxIndex = game.entries.length - 1;
-  state.checkpoint = Math.min(Number(state.checkpoint) || 0, maxIndex);
+  // entries.length = alle Kämpfe geschafft (auch der Champion)
+  state.checkpoint = Math.max(0, Math.min(Number(state.checkpoint) || 0, game.entries.length));
 }
 
 function renderCheckpointCard() {
   const entry = LEVEL_CAPS[state.game].entries[state.checkpoint];
+  if (!entry) {
+    els.checkpointName.textContent = t('allFightsDone');
+    els.checkpointType.textContent = t('allFightsDoneSub');
+    els.checkpointCap.textContent = '–';
+    updateScene();
+    return;
+  }
   els.checkpointName.textContent = checkpointNameLabel(entry, state.checkpoint);
   els.checkpointType.textContent = entry.type ? `${t('typePrefix')}: ${typeLabel(entry.type)}` : t('eliteChampion');
   els.checkpointCap.textContent = entry.cap ? `Lv.${entry.cap}` : '-';
@@ -3020,6 +3066,7 @@ els.encounterForm.addEventListener('submit', event => {
     method: place === STARTER_LOCATION ? 'starter' : els.encounterMethod.value,
     status: els.encounterStatus.value,
     createdAt: Date.now(),
+    cp: state.checkpoint,
   });
   els.encounterPokémon.value = '';
   els.encounterMethod.value = 'wild';
@@ -3050,7 +3097,12 @@ function samePokemon(a, b) {
 function setEncounterStatus(index, status, cause = '') {
   const entry = state.encounters[index];
   if (!entry) return;
+  const before = entry.status;
   entry.status = status;
+  // Zeitpunkte für die Chronik: später gefangen (war offen/verpasst), gestorben (nicht beim Ändern der Ursache)
+  if (status === 'caught' && before !== 'caught' && before !== 'dead') entry.caughtAt = Date.now();
+  if (status === 'dead' && before !== 'dead') { entry.diedAt = Date.now(); entry.deathCp = state.checkpoint; }
+  if (status !== 'dead') { delete entry.diedAt; delete entry.deathCp; }
   if (status === 'dead') {
     entry.death = cause.trim();
     // Vor dem Status „Gestorben“ von Hand in den Graveyard eingetragen? Dann ist es dieser Tod – nicht doppelt zeigen
@@ -3243,7 +3295,7 @@ function addGraveyardEntry() {
     setEncounterStatus(caught, 'dead');
     return;
   }
-  state.graveyard.push(pokemon);
+  state.graveyard.push(typeof pokemon === 'object' ? Object.assign({}, pokemon, { diedAt: Date.now(), deathCp: state.checkpoint }) : pokemon);
   els.graveyardName.value = '';
   selectedGraveyardPokémon = null;
   renderSelectedPokémonPreview('graveyard', null);
@@ -3263,7 +3315,7 @@ function removeGraveyardRef(ref) {
   if (ref[0] === 'e') {
     withUndo(t('undoRevived'), () => {
       const entry = state.encounters[index];
-      if (entry) { entry.status = 'caught'; delete entry.death; }
+      if (entry) { entry.status = 'caught'; delete entry.death; delete entry.diedAt; delete entry.deathCp; }
     });
   } else {
     withUndo(t('undoGrave'), () => state.graveyard.splice(index, 1));
@@ -3384,14 +3436,24 @@ els.checkpointProgressList.addEventListener('click', event => {
   if (!item) return;
   const index = Number(item.dataset.cpIndex);
   const isDone = index < state.checkpoint;
+  const total = LEVEL_CAPS[state.game].entries.length;
+  const now = Date.now();
   if (isDone) {
     state.checkpoint = index;
+    state.cpAt.length = Math.min(state.cpAt.length, index);          // zurückgenommene Kämpfe: Zeitpunkt vergessen
+    if (state.ended && state.ended.result === 'win') state.ended = null;
   } else {
+    for (let i = state.checkpoint; i <= index; i++) state.cpAt[i] = state.cpAt[i] || now;
     state.checkpoint = index + 1;
   }
+  // Letzter Kampf geschafft = Run gewonnen → Abschlussbild zeigen
+  const won = state.checkpoint >= total && !state.ended;
+  if (won) state.ended = { result: 'win', at: now };
   save();
   renderCheckpointCard();
   renderCheckpointProgress();
+  renderRunSelect();                                                  // Abzeichen „gewonnen“ an der Run-Leiste
+  if (won) window.RunChronicleUI?.open('pic');
 });
 
 els.pokemonList.addEventListener('click', event => {

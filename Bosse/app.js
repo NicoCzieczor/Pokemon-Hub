@@ -13,6 +13,8 @@
  *                                             Save-Viewer (IndexedDB „pokehub-saveviewer“).
  *         ../DamageCalc/mechanics.js (DMG) – Gen-4-Schadensformel, Typentabelle, Statuswerte
  *         ../Karte/trainer-classes.js (TrainerClasses) – Trainerklassen und deutsche Namen
+ *         counter.js, counter-pt.json, ../Karte/encounter-areas.js, ../rando-state.js – Konter-Finder (Platin):
+ *                                             fangbare Pokémon vor jedem Kampf und wer das Gegner-Team aushält
  * Werte-Reihenfolge überall wie im Spiel: KP, Ang, Vert, Init, SpAng, SpVert.
  */
 window.LANG = localStorage.getItem('hub-lang') || 'de';
@@ -40,11 +42,14 @@ const TEXT = {
     natureUnknown: 'unbekannt (neutral gerechnet)',
     natureReload: 'unbekannt – dein Randomizer-Stand ist älter: lade die Randomizer-ROM einmal neu, dann stehen hier Wesen und DVs wie im Spiel',
     footNoteRb: 'Teams, Level, Attacken (mit den Sonderattacken der Arenaleiter, Top Vier und des Champs) und DVs aus dem Spielcode von Rot / Blau (pret/pokered). Schaden nach der Gen-1-Formel des Schadens-Rechners mit Orden-Bonus, Volltreffer nach Basis-Initiative – ohne Statusänderungen im Kampf. Spielstände von Rot / Blau kann der Hub noch nicht lesen: Stell dein Team unter „Eigenes Team“ zusammen.',
+    footNoteYellow: 'Teams, Level, Attacken (mit den Sonderattacken, die Gelb vielen Trainern gibt) und DVs aus dem Spielcode von Gelb (pret/pokeyellow), dazu Jessie & James. Das Team des Rivalen hängt ab dem Pokémon-Turm davon ab, wozu sich sein Evoli entwickelt. Schaden nach der Gen-1-Formel des Schadens-Rechners mit Orden-Bonus, Volltreffer nach Basis-Initiative – ohne Statusänderungen im Kampf. Spielstände von Gelb kann der Hub noch nicht lesen: Stell dein Team unter „Eigenes Team“ zusammen.',
     special: 'Spez.', itemsPerMon: 'Items je Pokémon', badgeBoost: list => `Orden-Bonus (×1,125): ${list}`,
     manualNoteOld: 'Ohne Spielstand: DVs wie bei den Trainern (Angriff 9, sonst 8), keine Statuspunkte. Antippen zum Bearbeiten.',
     noTeamTextOld: 'Stell dein Team von Hand zusammen oder übernimm es aus Solo oder Duo (oben unter „Eigenes Team“).',
     version: 'Edition', versionOr: 'Omega Rubin', versionAs: 'Alpha Saphir',
     rivalMay: 'Rivalin Maike', rivalBrendan: 'Rivale Brix',
+    rivalEevee: 'Evoli des Rivalen',
+    eeveeHow: { jolteon: 'Labor und Route 22 gewonnen', flareon: 'Labor gewonnen, Route 22 nicht', vaporeon: 'Labor verloren' },
     noSaveTitle: 'Kein Spielstand geladen',
     noSaveText: 'Lade deinen Spielstand – dann siehst du für jedes Gegner-Pokémon, wer aus deinem Team es am besten schafft. Spielstände aus dem Save-Viewer sind sofort da.',
     badges: n => `${n} Orden`, addBox: '+ Box', resetTeam: '↺ Team', removeMon: 'Aus der Planung nehmen',
@@ -63,6 +68,7 @@ const TEXT = {
     next: 'Nächster Kampf', fightNo: (i, n) => `Kampf ${i} von ${n}`, levelCap: 'Level-Cap',
     double: 'Doppelkampf', tagWith: p => `zusammen mit ${p}`, heals: 'Heilt im Kampf', onMap: 'Auf der Karte',
     rivalBy: p => `Team passend zu deinem Starter ${p}`,
+    rivalEvo: p => `Team, wenn sein Evoli zu ${p} wird`,
     ability: 'Fähigkeit', item: 'Item', nature: 'Wesen', ivs: 'DVs', noItem: '—', neutral: 'neutral',
     stat: ['KP', 'Ang', 'Vert', 'Init', 'SpAng', 'SpVert'],
     cat: { 2: 'Phys.', 3: 'Spez.', 1: 'Status' }, prio: p => `Priorität ${p > 0 ? '+' : ''}${p}`,
@@ -73,6 +79,17 @@ const TEXT = {
     noKo: 'kein K.O. in 4 Treffern', noDamage: 'kein Schaden', immune: 'wirkungslos', fails: 'wirkt nicht (Level zu niedrig)',
     ohkoMove: p => `K.O. bei Treffer (${p} %)`,
     win: 'gewinnt', trade: 'knapp', lose: 'verliert', best: 'Beste Antwort',
+    // Konter-Finder (counter.js)
+    counterTitle: 'Konter zum Fangen', counterBusy: 'Wird berechnet …',
+    counterSum: (n, k) => `${n} Arten vor diesem Kampf fangbar – diese ${k} halten das Team am besten aus`,
+    counterNone: 'Vor diesem Kampf ist noch nichts fangbar – nur dein Starter.',
+    counterHow: lv => `Gerechnet mit Lv. ${lv} (Level-Cap), den Level-Attacken bis dahin und Entwicklungen per Level; DVs 15, ohne Items und TMs. Fangbar heißt: Gebiete bis zu diesem Kampf im Spielverlauf – Angel ab dem 1. Orden, Profiangel ab Route 209, Surfer ab Elyses; ohne Schwärme, Pokéradar, Honigbäume und Geschenke.`,
+    counterRando: 'Wilde Pokémon und Entwicklungen aus deinem gewürfelten Spiel.',
+    counterRandoOld: 'Wilde Pokémon aus deinem gewürfelten Spiel, Entwicklungen wie im Original – lade die ROM einmal neu, dann zählen auch die Entwicklungen aus deinem Spiel.',
+    counterError: 'Die Daten für den Konter-Finder fehlen (offline?).',
+    counterFrom: n => `aus ${n}`, counterBeats: (w, n, c) => `schlägt ${w} von ${n}${c ? ` · ${c} knapp` : ''}`,
+    counterAll: n => `Alle ${n} zeigen`, counterLess: 'Weniger zeigen', counterAdd: 'Ins eigene Team', counterAdded: 'Im eigenen Team',
+    counterMoves: 'Attacken', counterVs: (n, lv) => `gegen ${n} (Lv. ${lv})`, counterHowTo: { land: 'Gras/Höhle', surf: 'Surfer', old: 'Angel', good: 'Profiangel', super: 'Superangel', starter: 'Starter' },
     allMoves: 'Alle Attacken', yourMoves: 'Deine Attacken', theirMoves: 'Seine Attacken',
     crit: p => `Volltreffer: ${p}`, critKo: p => `mit Volltreffer ${p} % K.O.`,
     warnTitle: 'Achtung', overCap: (c, list) => `Über dem Level-Cap ${c}: ${list}`,
@@ -112,11 +129,14 @@ const TEXT = {
     natureUnknown: 'unknown (treated as neutral)',
     natureReload: 'unknown – your randomizer data is older: load the randomizer ROM again once, then natures and IVs show as in the game',
     footNoteRb: 'Teams, levels, moves (with the special moves of the Gym Leaders, Elite Four and Champion) and DVs from the Red / Blue game code (pret/pokered). Damage uses the Gen 1 formula of the Damage Calculator with badge boosts, critical hits based on base Speed – without stat changes during battle. The hub cannot read Red / Blue save files yet: build your team under “Own team”.',
+    footNoteYellow: 'Teams, levels, moves (with the special moves Yellow gives to many trainers) and DVs from the Yellow game code (pret/pokeyellow), plus Jessie & James. From the Pokémon Tower on, the rival’s team depends on what his Eevee evolves into. Damage uses the Gen 1 formula of the Damage Calculator with badge boosts, critical hits based on base Speed – without stat changes during battle. The hub cannot read Yellow save files yet: build your team under “Own team”.',
     special: 'Spc', itemsPerMon: 'Items per Pokémon', badgeBoost: list => `Badge boost (×1.125): ${list}`,
     manualNoteOld: 'Without a save: DVs like the trainers (Attack 9, others 8), no stat experience. Tap to edit.',
     noTeamTextOld: 'Build your team by hand or take it over from Solo or Duo (above under “Own team”).',
     version: 'Version', versionOr: 'Omega Ruby', versionAs: 'Alpha Sapphire',
     rivalMay: 'rival May', rivalBrendan: 'rival Brendan',
+    rivalEevee: 'Rival’s Eevee',
+    eeveeHow: { jolteon: 'won in the lab and on Route 22', flareon: 'won in the lab, not on Route 22', vaporeon: 'lost in the lab' },
     noSaveTitle: 'No save file loaded',
     noSaveText: 'Load your save file – then you see, for every enemy Pokémon, who on your team handles it best. Saves from the Save Viewer are available right away.',
     badges: n => `${n} badges`, addBox: '+ Box', resetTeam: '↺ Team', removeMon: 'Remove from planning',
@@ -135,6 +155,7 @@ const TEXT = {
     next: 'Next battle', fightNo: (i, n) => `Battle ${i} of ${n}`, levelCap: 'Level cap',
     double: 'Double battle', tagWith: p => `together with ${p}`, heals: 'Heals in battle', onMap: 'On the map',
     rivalBy: p => `Team for your starter ${p}`,
+    rivalEvo: p => `Team if his Eevee evolves into ${p}`,
     ability: 'Ability', item: 'Item', nature: 'Nature', ivs: 'IVs', noItem: '—', neutral: 'neutral',
     stat: ['HP', 'Atk', 'Def', 'Spe', 'SpA', 'SpD'],
     cat: { 2: 'Phys.', 3: 'Spec.', 1: 'Status' }, prio: p => `Priority ${p > 0 ? '+' : ''}${p}`,
@@ -145,6 +166,16 @@ const TEXT = {
     noKo: 'no KO in 4 hits', noDamage: 'no damage', immune: 'no effect', fails: 'fails (level too low)',
     ohkoMove: p => `KO if it hits (${p} %)`,
     win: 'wins', trade: 'close', lose: 'loses', best: 'Best answer',
+    counterTitle: 'Counters to catch', counterBusy: 'Calculating …',
+    counterSum: (n, k) => `${n} species catchable before this fight – these ${k} hold up best against the team`,
+    counterNone: 'Nothing is catchable before this fight yet – only your starter.',
+    counterHow: lv => `Calculated at Lv. ${lv} (level cap) with the level-up moves up to then and level evolutions; IVs 15, no items or TMs. Catchable means: areas up to this fight in the story – Old Rod from the 1st badge, Good Rod from Route 209, Surf from Celestic Town; no swarms, Poké Radar, Honey trees or gifts.`,
+    counterRando: 'Wild Pokémon and evolutions from your randomized game.',
+    counterRandoOld: 'Wild Pokémon from your randomized game, evolutions as in the original – load the ROM again once to use the evolutions from your game too.',
+    counterError: 'The counter finder data is missing (offline?).',
+    counterFrom: n => `from ${n}`, counterBeats: (w, n, c) => `beats ${w} of ${n}${c ? ` · ${c} close` : ''}`,
+    counterAll: n => `Show all ${n}`, counterLess: 'Show fewer', counterAdd: 'Add to own team', counterAdded: 'In own team',
+    counterMoves: 'Moves', counterVs: (n, lv) => `vs. ${n} (Lv. ${lv})`, counterHowTo: { land: 'grass/cave', surf: 'Surf', old: 'Old Rod', good: 'Good Rod', super: 'Super Rod', starter: 'Starter' },
     allMoves: 'All moves', yourMoves: 'Your moves', theirMoves: 'Their moves',
     crit: p => `Crit: ${p}`, critKo: p => `${p} % KO with a crit`,
     warnTitle: 'Watch out', overCap: (c, list) => `Above the level cap ${c}: ${list}`,
@@ -182,8 +213,14 @@ const GAMES = {
   rb: { key: 'rb', data: () => window.PT_DATA, file: 'bosses-rb.json', gen: 1, vg: 'red-blue', maxSpecies: 151,
     sprites: 'generation-i/red-blue/transparent/', starters: ['bulbasaur', 'charmander', 'squirtle'], starterBase: 1, starterKey: 'bosse-starter-rb', manualKey: 'bosse-manual-team-rb',
     trainerDir: 'rb/', saves: false, rom: false, weather: false, name: { de: 'Rot / Blau', en: 'Red / Blue' }, foot: 'footNoteRb' },
+  // Gelb: Pikachu ist immer dein Starter – die Auswahl gilt hier Evolis Entwicklung beim Rivalen (starterIds: Blitza,
+  // Flamara, Aquana), danach richten sich seine Teams ab dem Pokémon-Turm (bosses-yellow.json, story[].ids)
+  yellow: { key: 'yellow', data: () => window.PT_DATA, file: 'bosses-yellow.json', gen: 1, vg: 'yellow', maxSpecies: 151,
+    sprites: 'generation-i/yellow/transparent/', starters: ['jolteon', 'flareon', 'vaporeon'], starterIds: [135, 136, 134], rivalEevee: true,
+    starterKey: 'bosse-starter-yellow', manualKey: 'bosse-manual-team-yellow',
+    trainerDir: 'yellow/', saves: false, rom: false, weather: false, name: { de: 'Gelb', en: 'Yellow' }, foot: 'footNoteYellow' },
 };
-const HUB_GAMES = { 'omega-rot-alpha-saphir': 'oras', 'rot-blau': 'rb' };
+const HUB_GAMES = { 'omega-rot-alpha-saphir': 'oras', 'rot-blau': 'rb', gelb: 'yellow' };
 const gameOf = () => HUB_GAMES[window.PokeHubGame && window.PokeHubGame.get()] || 'pt';
 const trainerSprite = x => (x && x.c ? `sprites/${G.trainerDir || ''}${x.c.toLowerCase()}.png` : null);
 let G = GAMES[gameOf()];
@@ -237,11 +274,17 @@ const SKIP = new Set(['COUNTER', 'MIRROR_COAT', 'METAL_BURST', 'BIDE', 'SET_HP_E
 
 // ── Zustand ───────────────────────────────────────────────────────────────────
 let B = null;                 // bosses.json
+// Gemerkter Starter bzw. Evoli des Rivalen – nur, wenn er zum Spiel gehört (alte oder fremde Werte: der erste)
+function savedStarter() {
+  const s = localStorage.getItem(G.starterKey) || '';
+  return G.starters.includes(s.replace(/-f$/, '')) ? s : G.starters[0];
+}
 const state = {
-  list: 'story', fight: null, search: '', weather: '', starter: localStorage.getItem(G.starterKey) || G.starters[0],
+  list: 'story', fight: null, search: '', weather: '', starter: savedStarter(),
   version: localStorage.getItem('bosse-oras-version') === 'as' ? 'as' : 'or',   // Omega Rubin / Alpha Saphir
   saves: [], save: 0, team: [], open: new Set(),
   rando: loadRando(),         // Teams aus einer randomisierten ROM (rando.js), sonst null
+  counter: { open: true, all: false, row: null },   // Konter-Finder: aufgeklappt, alle zeigen, offener Kandidat
 };
 
 // Randomizer-Daten bleiben auf dem Gerät (localStorage, damit sie auch im Backup landen)
@@ -263,6 +306,7 @@ function personalOf(sp, form) {
 // Starter-Art zum Schlüssel (OR/AS: „-f“ = du spielst als Mädchen, Rivale ist dann Brix)
 const starterSpecies = key => {
   const i = G.starters.indexOf(String(key).replace(/-f$/, ''));
+  if (G.starterIds) return G.starterIds[i];                          // Gelb: Evolis Entwicklung beim Rivalen
   return state.rando && state.rando.starters ? state.rando.starters[i] : G.starterBase + i * 3;
 };
 
@@ -1029,9 +1073,12 @@ function renderTeamBar() {
   }
   [...sel.options].forEach(o => {
     const n = T().species[starterSpecies(o.value)] || '';
-    o.textContent = G.key === 'oras' ? `${n} · ${/-f$/.test(o.value) ? t.rivalBrendan : t.rivalMay}` : n;
+    o.textContent = G.key === 'oras' ? `${n} · ${/-f$/.test(o.value) ? t.rivalBrendan : t.rivalMay}`
+      : G.rivalEevee ? `${n} · ${t.eeveeHow[o.value]}` : n;
   });
   sel.value = state.starter;
+  sel.closest('label').querySelector('[data-i18n]').textContent = G.rivalEevee ? t.rivalEevee : t.starter;
+  sel.closest('label').classList.toggle('is-long', !!G.rivalEevee);
   $('version-opt').hidden = G.key !== 'oras';
   $('version-select').value = state.version;
   // Was es im Spiel nicht gibt bzw. der Hub dafür nicht lesen kann: ausblenden
@@ -1072,7 +1119,7 @@ async function loadRom(file) {
       const g = await OrasRom.readFiles([file]);
       if (!g.trainers && !g.wild) throw new Error('notOras');
       res = OrasRom.hubState(g, Object.keys(B.trainers).map(Number), B, PT.personal);
-    } else res = await Rando.readRomFile(file, Object.keys(B.trainers).map(Number), B.fem, PT.personal);
+    } else res = await Rando.readRomFile(file, Object.keys(B.trainers).map(Number), B.fem, PT.personal, await counterBase());
     state.rando = { name: file.name, loadedAt: Date.now(), ...res };
     store('bosse-rando', JSON.stringify(state.rando));   // voll: gilt nur für diese Sitzung (mit Hinweis)
     applySave();
@@ -1126,6 +1173,8 @@ function renderList() {
 function selectFight(id, rerender = true, fromList = false) {
   state.fight = id;
   state.open.clear();
+  state.counter.row = null;
+  state.counter.all = false;
   // sonst die passende Liste: Story, nach der Liga oder alle
   const inGroup = list => B[list].some(g => Object.values(g.ids).includes(id));
   if (!fromList) state.list = inGroup('story') ? 'story' : inGroup('post') ? 'post' : 'all';
@@ -1161,7 +1210,10 @@ function renderFight() {
   const boostNames = badges ? BADGE_BOOST.filter(([b]) => badges[b]).map(([, idx]) => (G.gen === 1 && idx[0] === 4 ? t.special : t.stat[idx[0]])) : [];
   const boost = boostNames.length && me.length ? `<span class="pill">${esc(t.badgeBoost(boostNames.join(', ')))}</span>` : '';
   const isRival = tt.r || (G.key === 'pt' ? tt.c === 'RIVAL' && /_(TURTWIG|CHIMCHAR|PIPLUP)$/.test(tt.k) : /^RIVAL_/.test(tt.k));
-  const rival = isRival ? `<span class="pill">${esc(t.rivalBy(T().species[starterSpecies(state.starter)]))}</span>` : '';
+  const grp = isRival && [...B.story, ...B.post].find(g => Object.values(g.ids).includes(id));
+  const shown = grp && Object.keys(grp.ids).find(k => k !== 'all' && grp.ids[k] === id);
+  const rivalMon = T().species[starterSpecies(shown || state.starter)];
+  const rival = isRival ? `<span class="pill">${esc(G.rivalEevee ? t.rivalEvo(rivalMon) : t.rivalBy(rivalMon))}</span>` : '';
   // Trainer-Sprite(s) aus dem Spiel (tools/build-sprites.py, Rot / Blau: build-badges-rb.py), bei Doppelkämpfen beide
   const sprites = [tt, tt.tag != null ? trainerOf(tt.tag) : null].filter(x => x && x.c)   // ORAS hat keine
     .map((x, i) => `<img class="fight-sprite${i ? ' is-partner' : ''}" src="${trainerSprite(x)}" alt="" width="80" height="80">`).join('');
@@ -1198,7 +1250,8 @@ function renderFight() {
       : `<div class="no-save"><b>${esc(isManual() ? t.noTeamTitle : t.noSaveTitle)}</b><p>${esc(G.saves === false ? t.noTeamTextOld : isManual() ? t.noTeamText : t.noSaveText)}</p>
           ${G.saves === false ? '' : `<button type="button" class="btn-ghost" data-load>${esc(t.loadSave)}</button>`}
           ${isManual() ? `<button type="button" class="btn-ghost" data-add-manual>${esc(t.addMon)}</button>` : ''}</div>`}
-    <div class="foe-grid">${foes.map((f, fi) => foeCard(f, tt.p[fi], duels[fi], fi)).join('')}</div>`;
+    <div class="foe-grid">${foes.map((f, fi) => foeCard(f, tt.p[fi], duels[fi], fi)).join('')}</div>
+    ${counterHtml()}`;
 
   $('fight').querySelector('[data-load]')?.addEventListener('click', () => $('file-input').click());
   $('fight').querySelector('[data-add-manual]')?.addEventListener('click', () => openPicker('species'));
@@ -1208,6 +1261,17 @@ function renderFight() {
     if (state.open.has(k)) state.open.delete(k); else state.open.add(k);
     renderFight();
   }));
+  const ct = $('counter');
+  if (ct) {
+    ct.addEventListener('toggle', () => { state.counter.open = ct.open; });
+    ct.addEventListener('click', e => {
+      const row = e.target.closest('[data-counter-row]'), all = e.target.closest('[data-counter-all]'), add = e.target.closest('[data-counter-add]');
+      if (row) { const sp = +row.dataset.counterRow; state.counter.row = state.counter.row === sp ? null : sp; fillCounter(id); }
+      else if (all) { state.counter.all = !state.counter.all; fillCounter(id); }
+      else if (add) addCounterToTeam(+add.dataset.counterAdd);
+    });
+    fillCounter(id);
+  }
 }
 // Ordenkoffer & Herausforderer hinter der Karte (boss.js): Orden aus dem Spielstand, gewählter Gegner
 function updateScene() {
@@ -1319,6 +1383,127 @@ function duelDetails(d) {
   </div>`;
 }
 
+// ── Konter-Finder (Platin, counter.js) ────────────────────────────────────────
+// Welche vor dem Kampf fangbaren Pokémon – mit Level-Cap, Level-Attacken und Entwicklung – halten das Gegner-Team
+// am besten aus. Gerechnet mit der Duell-Rechnung des Planers; Ergebnisse je Kampf zwischengespeichert.
+let counterData = null, counterLoad = null;
+const counterCache = new Map();
+function loadCounterData() {
+  if (!counterLoad) {
+    counterLoad = fetch('counter-pt.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(d => { counterData = d; return d; });
+    counterLoad.catch(() => { counterLoad = null; });
+  }
+  return counterLoad;
+}
+// Original-Lernlisten und -Entwicklungen: damit merkt sich ein Randomizer-Stand nur, was anders ist (rando.js)
+const counterBase = () => loadCounterData().then(d => ({ learn: d.learn, evo: d.evo })).catch(() => null);
+// Story-Kampf → Schritt im Spielverlauf; nach der Liga alles; andere Trainer wie der nächste Story-Kampf (Level-Cap)
+function counterStep(id) {
+  const C = window.BossCounter, g = B.story.find(x => Object.values(x.ids).includes(id));
+  if (g && C.FIGHT_STEP[g.key] != null) return C.FIGHT_STEP[g.key];
+  if (B.post.some(x => Object.values(x.ids).includes(id))) return C.POST;
+  const cap = capOf(trainerOf(id)), next = B.story.find(x => C.FIGHT_STEP[x.key] != null && capOf(trainerOf(groupId(x))) >= cap);
+  return next ? C.FIGHT_STEP[next.key] : C.POST;
+}
+// Kandidat als Kämpfer: Level-Cap, Level-Attacken bis dahin, DVs 15, neutrales Wesen, erste Fähigkeit
+function counterMon(sp, level, learn) {
+  const per = personalOf(sp, 0), ivs = new Array(6).fill(MANUAL_IV);
+  return {
+    side: 'me', species: sp, form: 0, level, item: 0, moves: defaultMoves(learn, level), nature: 0, ability: per[10] || 0, ivs,
+    friendship: 70, base: per.slice(0, 6), types: per[6] === per[7] ? [per[6]] : [per[6], per[7]],
+    stats: statsOf(per.slice(0, 6), ivs, [0, 0, 0, 0, 0, 0], level, 0, sp), name: T().species[sp] || `#${sp}`, key: `counter-${sp}`,
+  };
+}
+function counterResult(id) {
+  const tt = trainerOf(id), rd = state.rando, cap = capOf(tt);
+  const k = [id, state.weather, state.starter, rd ? `${rd.name}|${rd.loadedAt}` : '', isEn()].join('|');
+  if (counterCache.has(k)) return counterCache.get(k);
+  const D = counterData, step = counterStep(id);
+  const evo = D.evo.slice();
+  if (rd && rd.evo) Object.keys(rd.evo).forEach(sp => { evo[sp] = rd.evo[sp]; });
+  const learnOf = sp => (rd && rd.learn && rd.learn[sp]) || D.learn[sp] || [];
+  const list = window.BossCounter.candidates({
+    step, level: cap, wild: rd && Array.isArray(rd.wild) ? rd.wild : D.wild, areas: window.PT_ENCOUNTER_AREAS || {},
+    table: window.PokeHubRando.wildTable, evo, starter: starterSpecies(state.starter),
+  });
+  const foes = tt.p.map(foeMon);
+  const rows = list.map(c => {
+    const me = counterMon(c.species, cap, learnOf(c.species));
+    const duels = foes.map(f => duel(me, f));
+    const win = duels.filter(d => d.verdict === 'win').length, close = duels.filter(d => d.verdict === 'trade').length;
+    const ohko = duels.filter(d => d.ohko >= 0.5).length;
+    // Vorsprung: eigener bester Treffer minus der des Gegners (in % der KP), über alle Gegner
+    const edge = duels.reduce((s, d) => s + (d.myBest ? Math.min(100, d.myBest.score) : 0) - (d.theirBest ? Math.min(100, d.theirBest.score) : 0), 0);
+    return { c, me, duels, win, close, score: win * 2 + close - ohko * 0.5, edge };
+  }).sort((a, b) => b.score - a.score || b.edge - a.edge);
+  const res = { step, cap, rows, rando: !!rd, randoEvo: !!(rd && rd.evo) };
+  counterCache.set(k, res);
+  return res;
+}
+const COUNTER_TOP = 5;
+function counterHtml() {
+  if (G.key !== 'pt') return '';
+  return `<details class="counter" id="counter"${state.counter.open ? ' open' : ''}>
+    <summary><span class="counter-title">${esc(tr().counterTitle)}</span><small id="counter-sum">${esc(tr().counterBusy)}</small></summary>
+    <div class="counter-body" id="counter-body"><p class="muted">${esc(tr().counterBusy)}</p></div>
+  </details>`;
+}
+// Inhalt nachträglich: Daten laden, dann rechnen (beim ersten Mal kurz „Wird berechnet …“)
+function fillCounter(id) {
+  if (G.key !== 'pt' || !$('counter')) return;
+  const t = tr();
+  if (!counterData) {
+    loadCounterData().then(() => { if (state.fight === id) fillCounter(id); },
+      () => { const b = $('counter-body'); if (b) b.innerHTML = `<p class="alert is-danger">${esc(t.counterError)}</p>`; $('counter-sum').textContent = ''; });
+    return;
+  }
+  setTimeout(() => {
+    if (state.fight !== id || !$('counter')) return;
+    const r = counterResult(id);
+    const n = r.rows.length, shown = state.counter.all ? r.rows : r.rows.slice(0, COUNTER_TOP);
+    $('counter-sum').textContent = n > 1 ? t.counterSum(n, Math.min(COUNTER_TOP, n)) : t.counterNone;
+    const manual = isManual(), team = manual ? loadManual() : [];
+    const how = x => (x.how === 'starter' ? t.counterHowTo.starter : `${(isEn() && window.PT_ENCOUNTER_AREAS[x.place]?.en) || x.place} · ${t.counterHowTo[x.how]}`);
+    $('counter-body').innerHTML = `
+      <p class="counter-how">${esc(t.counterHow(r.cap))}${r.rando ? ` ${esc(r.randoEvo ? t.counterRando : t.counterRandoOld)}` : ''}</p>
+      <ol class="counter-list">${shown.map((row, i) => {
+        const sp = row.c.species, open = state.counter.row === sp;
+        const bases = [...new Set(row.c.from.map(f => f.species).filter(x => x !== sp))];
+        const ways = row.c.from.map(how).filter((x, j, a) => a.indexOf(x) === j);
+        const inTeam = team.some(e => e.species === sp);
+        return `<li class="counter-row${open ? ' is-open' : ''}">
+          <button type="button" class="counter-main" data-counter-row="${sp}" aria-expanded="${open}">
+            <span class="counter-rank">${i + 1}</span>
+            <span class="counter-mon">${iconImg(sp)}<span><b>${esc(row.me.name)}</b><small>Lv. ${r.cap}${bases.length ? ` · ${esc(t.counterFrom(bases.map(b => T().species[b]).join(', ')))}` : ''}</small></span></span>
+            <span class="counter-vs">${row.duels.map(d => `<span class="counter-foe is-${d.verdict}" title="${esc(`${d.foe.name}: ${t[d.verdict]}`)}">${iconImg(d.foe.species)}</span>`).join('')}</span>
+            <span class="counter-beats">${esc(t.counterBeats(row.win, row.duels.length, row.close))}</span>
+            <span class="counter-where">${esc(ways.slice(0, 3).join(', '))}${ways.length > 3 ? ` <small>+${ways.length - 3}</small>` : ''}</span>
+          </button>
+          ${open ? `<div class="counter-detail">
+            <p class="counter-moves"><b>${esc(t.counterMoves)}:</b> ${row.me.moves.map(m => esc(moveName(m))).join(', ') || '—'}</p>
+            <div class="vs">${row.duels.map((d, fi) => `<div class="vs-title">${esc(t.counterVs(d.foe.name, d.foe.level))}</div>${duelRow(d, `c${sp}-${fi}`, false)}`).join('')}</div>
+            ${manual ? `<button type="button" class="btn-ghost" data-counter-add="${sp}"${inTeam || team.length >= 6 ? ' disabled' : ''}>${esc(inTeam ? t.counterAdded : t.counterAdd)}</button>` : ''}
+          </div>` : ''}
+        </li>`;
+      }).join('')}</ol>
+      ${n > COUNTER_TOP ? `<button type="button" class="btn-ghost counter-more" data-counter-all>${esc(state.counter.all ? t.counterLess : t.counterAll(n))}</button>` : ''}`;
+    $('counter-body').querySelectorAll('[data-duel]').forEach(b => b.addEventListener('click', () => {
+      const key = b.dataset.duel;
+      if (state.open.has(key)) state.open.delete(key); else state.open.add(key);
+      renderFight();
+    }));
+  }, counterCache.size ? 0 : 30);
+}
+// Kandidat ins eigene Team (Level-Cap, Level-Attacken wie oben)
+function addCounterToTeam(sp) {
+  const list = loadManual(), r = counterResult(state.fight), row = r.rows.find(x => x.c.species === sp);
+  if (!row || list.length >= 6 || list.some(e => e.species === sp)) return;
+  list.push({ species: sp, level: r.cap, moves: row.me.moves.slice(), nature: 0, ability: row.me.ability });
+  saveManual(list);
+  applySave();
+}
+
 // ── Box-Auswahl ───────────────────────────────────────────────────────────────
 // mode 'box' = aus dem Spielstand; 'species' = alle Pokémon aus Platin fürs eigene Team (replace = Index zum Ersetzen)
 function openPicker(mode = 'box', replace = null) {
@@ -1413,7 +1598,7 @@ async function switchGame() {
   G = GAMES[k];
   PT = G.data();
   B = null;
-  Object.assign(state, { fight: null, list: 'story', team: [], saves: [], save: 0, starter: localStorage.getItem(G.starterKey) || G.starters[0], rando: loadRando() });
+  Object.assign(state, { fight: null, list: 'story', team: [], saves: [], save: 0, starter: savedStarter(), rando: loadRando() });
   if (G.weather === false) { state.weather = ''; $('weather-select').value = ''; }
   history.replaceState(null, '', location.pathname + location.search);
   await init();
@@ -1431,6 +1616,7 @@ $('load-rom').addEventListener('click', () => $('rom-input').click());
 $('rom-input').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadRom(f); });
 $('file-input').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadFile(f).catch(() => showSaveError(tr().saveError)); });
 $('starter-select').addEventListener('change', e => {
+  if (!B || e.target.dataset.game !== G.key) { e.target.value = state.starter; return; }
   setStarter(e.target.value);
   // Rivale: auf die passende Variante wechseln
   const g = [...B.story, ...B.post].find(x => Object.values(x.ids).includes(state.fight));

@@ -135,18 +135,30 @@
     _zoomEndLazy: function () { if (this._lazyPane()) this.update(); }
   });
 
+  // Klick auf die Karte: Leaflet fokussiert sie (für die Pfeiltasten) und stellt danach nur das Scrollen des Fensters
+  // wieder her. Die Hub-Seiten scrollen aber in einem eigenen Bereich – ragte die Karte unten aus dem Bild, rollte der
+  // Fokus die Seite beim Drücken der Maustaste ein Stück hoch: Die Karte sprang unter dem Zeiger weg, der Klick traf
+  // einen anderen Ort. Fokus ohne Scrollen.
+  if (L.Map.Keyboard) {
+    L.Map.Keyboard.prototype._onMouseDown = function () {
+      if (!this._focused) this._map._container.focus({ preventScroll: true });
+    };
+  }
+
   // Bewegt sich die Karte gerade (Schieben, Zoomen, Fliegen)? Für Szenen drumherum, die dann Arbeit sparen –
-  // bewusst ohne Klasse am <body>: deren Wechsel ließe die ganze Seite ihren Style neu berechnen.
-  // (Die Animationen der Szene per Klasse anzuhalten wurde gemessen und verworfen: das Fortsetzen von ~400 Animationen
-  // kostete am Ende jeder Bewegung mehr, als das Anhalten während der Bewegung sparte.)
+  // bewusst ohne Klasse am <body>: deren Wechsel ließe die ganze Seite ihren Style neu berechnen. Das Meer hinter der
+  // Karte (#km, sea.js) hält solange an (Klasse nur an #km): Es hat nur noch rund zehn Animationen (Glitzer in Gruppen,
+  // Wellen als eigene Ebenen), das Anhalten und Fortsetzen kostet fast nichts – und die Grafikkarte gehört der Karte.
+  // (Früher, mit ~400 einzelnen Animationen, kostete das Fortsetzen mehr, als das Anhalten sparte.)
   L.Map.addInitHook(function () {
-    var map = this, timer = 0;
-    this.on('movestart zoomstart', function () { clearTimeout(timer); window.PokeHubMapBusy = true; });
+    var map = this, timer = 0, sea = document.getElementById('km');
+    var busy = function (on) { window.PokeHubMapBusy = on; if (sea) sea.classList.toggle('is-busy', on); };
+    this.on('movestart zoomstart', function () { clearTimeout(timer); if (!window.PokeHubMapBusy) busy(true); });
     this.on('moveend zoomend', function () {
       clearTimeout(timer);
-      timer = setTimeout(function () { window.PokeHubMapBusy = false; }, 250);
+      timer = setTimeout(function () { busy(false); }, 250);
     });
-    this.on('unload', function () { clearTimeout(timer); window.PokeHubMapBusy = false; map = null; });
+    this.on('unload', function () { clearTimeout(timer); busy(false); map = null; });
   });
 
   // Bildebenen (Kartenblätter, Innenkarten-SVG) während des Gleitens nur per Transform skalieren: Leaflet setzt sonst

@@ -2236,7 +2236,7 @@ function wildSummary(rd) {
     const ids = p === LOC().STARTER_LOCATION ? rd.starters : R.speciesAt(rd, p, true);
     if (ids && ids.length) r[p] = ids;
   });
-  return cleanWild(g.key === 'pt' ? { name: rd.name, r } : { name: rd.name, game: g.key, r });
+  return cleanWild(g.key === 'pt' ? { name: rd.name, r, seed: rd.seed } : { name: rd.name, game: g.key, r, seed: rd.seed });
 }
 // Platz dieses Geräts: in der Session der eigene, sonst Spieler 1
 const mySlot = () => (syncActive && sessionMySlot ? sessionMySlot : 1);
@@ -2269,7 +2269,8 @@ function wildSlotsHtml() {
   return [1, 2].map(pl => {
     const w = wildShared[pl] && (wildShared[pl].game || 'pt') === g.key ? wildShared[pl] : null;
     const body = wildLoading === pl ? `<span class="wild-slot-orig">${esc(t('wild-slot-reading'))}</span>`
-      : w ? `<span class="hub-rando-chip" title="${esc(w.name)}"><b>${esc(w.name || '?')}</b><button type="button" data-wild-clear="${pl}" aria-label="${esc(t('wild-slot-clear'))}" title="${esc(t('wild-slot-clear'))}">×</button></span>`
+      : w ? `<span class="hub-rando-chip" title="${esc(w.name)}"><b>${esc(w.name || '?')}</b><button type="button" data-wild-clear="${pl}" aria-label="${esc(t('wild-slot-clear'))}" title="${esc(t('wild-slot-clear'))}">×</button></span>` +
+        (w.seed ? `<span class="wild-slot-seed" title="${esc(t('wild-slot-seed-hint'))}">${esc(t('wild-slot-seed'))} <code>${esc(w.seed)}</code></span>` : '')
       : `<span class="wild-slot-orig">${esc(t('routes-wild-orig'))}</span>` +
         `<button type="button" class="hub-rando-load" data-wild-load="${pl}" title="${esc(t('wild-slot-hint'))}">${esc(t('wild-slot-load'))}</button>` +
         (mine && pl === mySlot() ? `<button type="button" class="hub-rando-load" data-wild-mine="${pl}">${esc(t('wild-slot-mine'))}</button>` : '');
@@ -2666,8 +2667,9 @@ async function applyPendingImport() {
     graves[1].push({ ...toDisplayPokemon(get(data.graves2[i], 'graves2', i)), killedBy: 0, linkId: linkBase + i });
   });
 
-  // Spielstände aus Platin → Auswahlliste und Info auf Generation 4, aus Omega Rubin / Alpha Saphir → Generation 6
-  const importGen = data.game === 'omega-rot-alpha-saphir' ? 6 : 4;
+  // Spielstände aus Platin, Diamant/Perl, HG/SS → Auswahlliste und Info auf Generation 4, aus Omega Rubin / Alpha Saphir
+  // und X / Y → Generation 6
+  const importGen = data.game === 'omega-rot-alpha-saphir' || data.game === 'x-y' ? 6 : 4;
   if (currentGeneration !== importGen) {
     await loadPokemonList(importGen);
     const gs = document.getElementById('generation-select');

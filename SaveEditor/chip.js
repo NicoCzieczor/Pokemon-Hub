@@ -131,7 +131,8 @@ window.ChipScene = (function () {
     var sv = data, ok = Date.now() < flashUntil;
     // Vergleich: mit der zuletzt gespeicherten Fassung; direkt nach dem Speichern mit dem Stand beim Laden (kurz grün)
     var ref = sv && (ok && sv.before ? sv.before : sv.orig);
-    var block = function (fn, bytes, size) { var x = bytes && fn(bytes); return x ? x.bytes.subarray(x.offset, x.offset + size) : null; };
+    // Nur Platin: die Karte ist auf dessen Aufbau gerechnet (HG/SS und ORAS bleiben leer)
+    var block = function (fn, bytes, size) { var x = bytes && fn(bytes); return x && x.layout && x.layout.game === 'pt' ? x.bytes.subarray(x.offset, x.offset + size) : null; };
     var gw = sv && block(PtSave.generalBlock, sv.work, GEN), gr = sv && block(PtSave.generalBlock, ref, GEN);
     var sw = sv && block(PtSave.storageBlock, sv.work, STO), sr = sv && block(PtSave.storageBlock, ref, STO);
     changed = [0, 0];

@@ -4,15 +4,15 @@
  * Am Anfang ist nichts gewählt (RandoOptions.blank). Man wählt selbst aus oder lädt eine Einstellungsdatei
  * (.rnqs) des Randomizers; die Auswahl lässt sich auch wieder als .rnqs-Datei speichern.
  * Je Spiel (Platin, Omega Rubin / Alpha Saphir) gibt es andere Optionen und eine eigene gemerkte Auswahl:
- * sie liegt als fertige .rnqs-Datei im localStorage („rando-settings“ bzw. „rando-settings-oras“) und wird
+ * sie liegt als fertige .rnqs-Datei im localStorage („rando-settings“, „rando-settings-hgss“ bzw. „rando-settings-oras“) und wird
  * bei jedem Würfeln benutzt. Ist nichts gewählt, wird der Eintrag gelöscht.
  */
 (function () {
   'use strict';
 
   const R = window.Rnqs, O = window.RandoOptions;
-  const KEYS = { pt: 'rando-settings', oras: 'rando-settings-oras' };
-  const FILE_NAMES = { pt: 'Randomizer-Einstellungen-Platin.rnqs', oras: 'Randomizer-Einstellungen-ORAS.rnqs' };
+  const KEYS = { pt: 'rando-settings', hgss: 'rando-settings-hgss', oras: 'rando-settings-oras' };
+  const FILE_NAMES = { pt: 'Randomizer-Einstellungen-Platin.rnqs', hgss: 'Randomizer-Einstellungen-HGSS.rnqs', oras: 'Randomizer-Einstellungen-ORAS.rnqs' };
 
   const I18N = {
     de: {
@@ -62,7 +62,7 @@
 
   /*
    * o.lang()      aktuelle Sprache ('de' | 'en')
-   * o.ctx()       { game: 'pt' | 'oras', english, code, romName, label } – Spiel der geladenen ROM (sonst das im Hub
+   * o.ctx()       { game: 'pt' | 'hgss' | 'oras', english, code, romName, label } – Spiel der geladenen ROM (sonst das im Hub
    *               gewählte); label = Name zum Anzeigen
    * o.onChange()  die Auswahl hat sich geändert (z. B. ist jetzt etwas gewählt)
    */
@@ -146,7 +146,7 @@
       }
       if (it.type === 'starters') {
         if (!on) return '';
-        // Pokémon des Spiels: Platin bis #493, Omega Rubin / Alpha Saphir bis #721
+        // Pokémon des Spiels: Platin und HG/SS bis #493, Omega Rubin / Alpha Saphir bis #721
         const names = (c.game === 'oras' ? window.ORAS_DATA : window.PT_DATA).text[o.lang()].species;
         const opts = [{ v: 0, l: l.random }].concat(names.slice(1, O.GAMES[c.game].species + 1).map((n, i) => ({ v: i + 1, l: '#' + String(i + 1).padStart(3, '0') + ' ' + n })));
         return wrap('<div class="rs-starters">' + [0, 1, 2].map(i => selectHtml(it.k + '.' + i, opts, s[it.k + '.' + i], false, l.starter(i + 1))).join('') + '</div>');

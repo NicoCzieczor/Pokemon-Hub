@@ -565,6 +565,7 @@
       // zeichnete Auswahl, Flächen und Marker dadurch verzerrt bzw. gar nicht sichtbar
       attributionControl: false, preferCanvas: false, maxBoundsViscosity: 0.72
     });
+    if (window.KarteDrawer) window.KarteDrawer.attach(map);   // Seitenfenster: Kamerafahrten in den freien Teil
     var world = L.latLngBounds(ll(0, D.height), ll(D.width, 0));
     // Breite Welten (Johto + Kanto) passen auf dem Handy erst unter Zoom −2 ganz ins Bild. Beim Start ist der
     // Container teils noch breiter als nach dem fertigen Layout – daher nach dem ersten Bild noch einmal anpassen.
@@ -673,15 +674,20 @@
       hit.addEventListener('pointerup', function (event) {
         if (event.button !== 0) return;
         event.stopPropagation();
-        selectLocation(li);
+        // Wie ein Tipp auf die Karte: derselbe Ort nochmal schiebt das Seitenfenster zu (drawer.js), ohne neu hinzufliegen
+        if (window.KarteDrawer) window.KarteDrawer.tap();
+        selectLocation(li, { fly: selected !== li });
       });
+      // Der Klick nach dem Loslassen darf nicht bis zur Karte durch – dort zählte er als zweiter Tipp
+      hit.addEventListener('click', function (event) { event.stopPropagation(); });
       hit.addEventListener('keydown', function (event) {
         if (event.key !== 'Enter' && event.key !== ' ') return;
         event.preventDefault();
         selectLocation(li);
       });
     } else {
-      area.on('click', function () { selectLocation(li); });
+      // Derselbe Ort nochmal: nicht erneut hinfliegen – der Tipp schiebt nur das Seitenfenster zu (drawer.js)
+      area.on('click', function () { selectLocation(li, { fly: selected !== li }); });
     }
     // Höhlen und Türme ohne eigene Felder: Name knapp über ihrem ersten Eingang
     var at = l.label ? [l.label[0] - 0.5, l.label[1] - 0.5] : l.entrances && l.entrances.length ? [l.entrances[0][0], l.entrances[0][1] - 1.5] : null;

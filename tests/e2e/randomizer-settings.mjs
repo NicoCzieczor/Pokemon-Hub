@@ -25,6 +25,7 @@ async function setRom(page, rom) {
   if (rom) await waitFor(page, () => !document.getElementById('rom-card').hidden);
 }
 const PT_ROM = { name: 'Platin.nds', size: 134217728, code: 'CPUD', starters: [387, 390, 393] };
+const SS_ROM = { name: 'SoulSilver.nds', size: 134217728, kind: 'hgss', game: 'ss', code: 'IPGD', starters: null };
 const OR_ROM = { name: 'OmegaRubin.3ds', size: 2147483648, kind: 'oras', game: 'or', titleId: '000400000011C400', starters: [252, 255, 258] };
 
 const view = page => page.evaluate(() => ({
@@ -162,6 +163,25 @@ try {
   await page.evaluate(() => document.getElementById('rs-reset').click());
   v = await view(page);
   check('„Alles abwählen“: wieder nichts gewählt, Würfeln gesperrt, Eintrag gelöscht', /noch nichts gewählt/.test(v.status) && v.runOff && v.need && v.oras === null, JSON.stringify({ status: v.status, oras: v.oras }));
+
+  // ── SoulSilver: Gen 4 wie Platin, ohne Zerrwelt, mit Begegnungen je Tageszeit, eigene Auswahl ──
+  await setRom(page, SS_ROM);
+  v = await view(page);
+  check('SoulSilver: eigene, noch leere Auswahl', v.badge === 'SoulSilver' && /^SoulSilver: noch nichts gewählt/.test(v.status) && v.runOff, JSON.stringify({ badge: v.badge, status: v.status }));
+  extras = await tab(page, 'extras');
+  check('SoulSilver: Gen-4-Kniffe ohne Zerrwelt und ohne ORAS-Extras', !extras.includes('Zerrwelt abkürzen') && extras.includes('Rennen schon vor den Turnschuhen') &&
+    extras.includes('Nationaler Pokédex von Anfang an') && !extras.includes('Formen bleiben nach dem Neustart erhalten'), extras.join(' | '));
+  const hgStarters = await tab(page, 'starters');
+  check('SoulSilver: Starter heißen Endivie, Feurigel, Karnimani; Musik-Korrektur auch deutsch', hgStarters.some(t => /Endivie, Feurigel, Karnimani/.test(t)) &&
+    hgStarters.includes('Passende Kampfmusik'), hgStarters.join(' | '));
+  await tab(page, 'wild');
+  const timeOff = await page.evaluate(() => document.querySelector('#rs-panel [data-k="useTimeBasedEncounters"]').disabled);
+  await click(page, 'wildPokemonMod', 1);
+  await click(page, 'useTimeBasedEncounters');
+  v = await view(page);
+  s = await stored(page, 'rando-settings-hgss');
+  check('SoulSilver: Tageszeiten erst mit gewürfelten wilden Pokémon, gespeichert als HG/SS-Auswahl', timeOff && /^SoulSilver: 2 Einstellungen gewählt/.test(v.status) &&
+    !!s && s.v.useTimeBasedEncounters === true && s.v.wildPokemonMod === 'RANDOM' && s.name === 'Pokemon SoulSilver (G)', JSON.stringify({ status: v.status, name: s && s.name }));
 
   // ── zurück zu Platin: die Auswahl von vorhin ist noch da ──
   await setRom(page, PT_ROM);

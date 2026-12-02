@@ -90,7 +90,9 @@
 .bs[data-set="oras"] .bs-gem { image-rendering: auto; }
 /* Rot / Blau: Orden-Teil des Trainerpasses; ohne Orden bleibt das Gesicht des Arenaleiters im Feld */
 .bs[data-set="rb"] .bs-ds { background-image: url(sprites/case-rb.png); }
-.bs[data-set="rb"] .bs-badge.is-empty .bs-gem { visibility: visible; opacity: 1; }
+.bs[data-set="yellow"] .bs-ds { background-image: url(sprites/case-yellow.png); }
+.bs[data-set="rb"] .bs-badge.is-empty .bs-gem,
+.bs[data-set="yellow"] .bs-badge.is-empty .bs-gem { visibility: visible; opacity: 1; }
 /* Lage und Größe in Bildpunkten des DS (--x, --y, --w, --h) */
 .bs-badge {
   position: absolute;

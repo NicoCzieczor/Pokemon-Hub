@@ -69,14 +69,9 @@ body.is-unova-b2w2 .game-badge {
   color: #fff;
 }
 
-/* ── Aufteilung: Karte links, Infos rechts ── */
-.map-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 390px;
-  gap: 16px;
-  align-items: start;
-}
-.map-card, .side-card {
+/* ── Aufteilung: Karte über die volle Breite, Infos im Seitenfenster darüber (drawer.js) ── */
+.map-layout { display: block; }
+.map-card {
   background: var(--card-bg);
   border: 1px solid var(--card-line);
   border-radius: var(--card-radius);
@@ -84,8 +79,8 @@ body.is-unova-b2w2 .game-badge {
 }
 .map-card { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
 
-.map-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.search-wrap { position: relative; flex: 1 1 340px; min-width: 0; }
+.map-toolbar { padding: 12px 12px 4px; }
+.search-wrap { position: relative; min-width: 0; }
 #map-search {
   width: 100%;
   padding: 10px 14px;
@@ -193,12 +188,12 @@ body.is-unova-b2w2 .game-badge {
   padding: 6px 12px;
   border-radius: 999px;
   border: 1px solid rgba(var(--t-ink), 0.16);
-  background: rgba(var(--t-n-0d0f2b), 0.9);
+  background: rgba(var(--t-n-0d0f2b), 0.95);
   color: rgb(var(--t-white));
   font: inherit;
   font-size: 0.82rem;
   font-weight: 700;
-  backdrop-filter: blur(6px);
+  /* kein backdrop-filter: siehe .hover-name */
 }
 .ib-back { cursor: pointer; color: var(--color-accent-strong); border-color: rgba(var(--t-acc2), 0.4); }
 .ib-back:hover { background: rgba(var(--t-ink), 0.06); }
@@ -229,25 +224,15 @@ body.is-unova-b2w2 .game-badge {
   gap: 8px;
   padding: 6px 14px;
   border-radius: 999px;
-  background: rgba(var(--t-n-0d0f2b), 0.88);
+  background: rgba(var(--t-n-0d0f2b), 0.94);
   border: 1px solid rgba(var(--t-ink), 0.14);
   color: rgb(var(--t-white));
   font-size: 0.84rem;
   font-weight: 700;
   pointer-events: none;
   white-space: nowrap;
-  backdrop-filter: blur(6px);
-}
-.chip-details {
-  pointer-events: auto;
-  padding: 3px 10px;
-  border-radius: 999px;
-  border: 1px solid rgb(var(--t-acc2));
-  background: rgba(var(--t-ink), 0.06);
-  color: var(--color-accent-strong);
-  font: inherit;
-  font-size: 0.76rem;
-  cursor: pointer;
+  /* Kein Weichzeichner (backdrop-filter) über der Karte: Er musste die fahrende Karte darunter in jedem Bild neu
+     weichzeichnen – gemessen (RTX 3070, 2560 × 1300) bis 118 ms lange Ruckler beim Schieben, ohne ihn keiner */
 }
 
 /* Leaflet im Hub-Look */
@@ -300,12 +285,73 @@ body.is-unova-b2w2 .game-badge {
 }
 @keyframes ring { from { transform: scale(0.4); opacity: 1; } to { transform: scale(1.3); opacity: 0; } }
 
-/* ── Seitenleiste ── */
-.side-card {
-  padding: 16px 16px 18px;
-  max-height: calc(var(--map-h) + 96px);
+/* ── Seitenfenster: schiebt sich von rechts über die Karte (Handy: von unten, siehe Breakpoints) ──
+   Zu liegt es ganz rechts neben der Karte (abgeschnitten), nur der Griff an seiner Kante schaut heraus. Auf und zu
+   bewegt sich nur das Fenster samt Griff per transform – die Grafikkarte schiebt eine fertige Ebene, kein Layout. */
+.map-drawer {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  bottom: 10px;
+  z-index: 1000;
+  width: min(390px, calc(100% - 70px));
+  border-radius: 16px;
+  border: 1px solid rgba(var(--t-ink), 0.14);
+  background: var(--color-bg) linear-gradient(rgba(var(--t-ink), 0.035), rgba(var(--t-ink), 0.035));
+  transform: translateX(calc(100% + 10px));
+  transition: transform 0.25s ease;
+}
+.map-drawer.is-open { transform: none; box-shadow: -12px 0 32px rgba(var(--t-shade), 0.45); }
+.drawer-body { height: 100%; display: flex; flex-direction: column; visibility: hidden; transition: visibility 0s linear 0.25s; }
+.map-drawer.is-open .drawer-body { visibility: visible; transition: none; }
+/* Fester (undurchsichtiger) Hintergrund, gleich wie das Fenster: Bei 100 % Bildschirmskalierung schiebt Chrome einen
+   Scrollbereich nur dann als fertige Ebene auf der Grafikkarte; durchsichtig malte er bei jedem Scroll-Schritt neu
+   (gemessen: Ruckler bis 56 ms, so keiner). will-change: Die Scroll-Ebene steht schon beim Öffnen – sonst legte Chrome
+   sie erst beim ersten Scroll-Schritt an, das hing einmal ~100 ms. */
+#side-content {
+  will-change: scroll-position;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  padding: 12px 14px 16px;
   scrollbar-width: thin;
+  border-radius: 0 0 15px 15px;
+  background: var(--color-bg) linear-gradient(rgba(var(--t-ink), 0.035), rgba(var(--t-ink), 0.035));
+}
+.drawer-grab { display: none; }
+/* Griff an der linken Fensterkante, im Look der Zoom-Knöpfe; offen zeigt er „›“ */
+.drawer-handle {
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  padding: 14px 8px;
+  border: 1px solid rgba(var(--t-ink), 0.14);
+  border-right: 0;
+  border-radius: 12px 0 0 12px;
+  background: rgba(var(--t-n-16193f), 0.95);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  box-shadow: -4px 4px 14px rgba(var(--t-shade), 0.3);
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+}
+.drawer-handle:hover, .drawer-handle:focus-visible { color: var(--color-accent-strong); border-color: rgba(var(--t-acc2), 0.45); }
+.dh-open { display: flex; align-items: center; gap: 8px; writing-mode: vertical-rl; }
+.dh-open svg { width: 15px; height: 15px; flex: none; }
+.dh-close { display: none; font-size: 1.15rem; line-height: 1; }
+.map-drawer.is-open .drawer-handle { padding: 16px 7px; }
+.map-drawer.is-open .dh-open { display: none; }
+.map-drawer.is-open .dh-close { display: inline; }
+/* Was oben über der Karte schwebt, rückt in den freien Teil */
+.map-wrap.drawer-open .interior-bar { right: min(410px, calc(100% - 50px)); }
+.map-wrap.drawer-open .hover-name { left: calc((100% - min(400px, calc(100% - 60px))) / 2); }
+@media (prefers-reduced-motion: reduce) {
+  .map-drawer, .drawer-body { transition: none; }
 }
 .side-head { display: flex; flex-direction: column; gap: 6px; padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid rgba(var(--t-ink), 0.06); }
 .side-head h2 { margin: 0; font-size: 1.25rem; font-weight: 800; color: rgb(var(--t-white)); }
@@ -493,7 +539,6 @@ body.is-unova-b2w2 .game-badge {
   font-family: inherit;
   cursor: pointer;
   letter-spacing: 0.06em;
-  backdrop-filter: blur(8px);
   transition: border-color 0.2s, color 0.2s;
   z-index: 1300;
 }
@@ -501,13 +546,33 @@ body.is-unova-b2w2 .game-badge {
 
 /* ── Breakpoints ── */
 @media (max-width: 900px) {
-  :root { --map-h: clamp(360px, 62vh, 640px); }
-  .map-layout { grid-template-columns: 1fr; }
-  .side-card { max-height: none; overflow: visible; }
+  :root { --map-h: clamp(420px, 74vh, 820px); }
 }
 @media (max-width: 720px) {
   .map-card { padding: 8px; }
-  .side-card { padding: 14px; }
+  /* Handy: Fenster kommt von unten, oben bleibt ein Stück Karte frei; Griff als Knopf unten in der Mitte, der mit
+     dem Fenster hochfährt und offen verschwindet */
+  .map-drawer {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    height: 66%;
+    border-width: 1px 0 0;
+    border-radius: 18px 18px 0 0;
+    transform: translateY(100%);
+  }
+  .map-drawer.is-open { box-shadow: 0 -10px 30px rgba(var(--t-shade), 0.45); }
+  .drawer-grab { display: block; flex: none; position: relative; height: 22px; border: 0; background: none; cursor: pointer; }
+  .drawer-grab::before { content: ''; position: absolute; top: 8px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 4px; background: rgba(var(--t-ink), 0.32); }
+  .map-toolbar { padding: 0 10px 2px; }
+  #side-content { padding: 10px 12px 14px; border-radius: 0; }
+  .drawer-handle { top: auto; right: auto; bottom: calc(100% + 12px); left: 50%; transform: translateX(-50%); padding: 9px 16px; border-right: 1px solid rgba(var(--t-ink), 0.14); border-radius: 999px; white-space: nowrap; box-shadow: 0 6px 18px rgba(var(--t-shade), 0.35); }
+  .dh-open { writing-mode: horizontal-tb; }
+  .map-drawer.is-open .drawer-handle { display: none; }
+  .map-wrap.drawer-open .interior-bar { right: 10px; }
+  .map-wrap.drawer-open .hover-name { left: 50%; }
   .filter-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; width: 100%; }
   .filter-chips::-webkit-scrollbar { display: none; }
   .chip { flex-shrink: 0; }

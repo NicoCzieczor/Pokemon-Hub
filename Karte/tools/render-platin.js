@@ -18,7 +18,7 @@
  * Aufruf (Node 18+):  node render-platin.js <ausgabe-ordner> [cache-ordner] [--data=platin.json]
  *                     [--only=TWINLEAF_TOWN,…|Zeile:Spalte,…|map_matrix_009,…] [--interiors-only] [--no-interiors]
  *                     [--ref=<commit>]  [--props=<Nr.>,…|none] [--no-model] [--nocrop]  (Innenkarten in Teilen:
- *                     nur diese Requisiten eines Blocks, ohne das Kartenmodell, ohne Zuschnitt – Pokelocke/tools/build-center.js)
+ *                     nur diese Requisiten eines Blocks, ohne das Kartenmodell, ohne Zuschnitt – Pokelocke/tools/build-center.py)
  * Ausgabe: <ausgabe>/chunk_<Zeile>_<Spalte>.png (512 × 512 je Kartenblock) + render.json,
  *          <ausgabe>/interior_<Matrix>__<Gebiet>.png + interiors.json
  * Danach baut make-tiles.py daraus die Kartenblätter (Karte/tiles/).

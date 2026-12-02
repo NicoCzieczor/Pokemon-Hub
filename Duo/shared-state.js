@@ -60,8 +60,9 @@ export function cleanRouteMarks(marks) {
 // Spiel des Duo-Runs (Schlüssel wie im Run-Dashboard), '' = keins gewählt
 export const cleanGame = g => (typeof g === 'string' && g.length <= 40 && GAME_RX.test(g) ? g : '');
 
-// Wilde Pokémon aus dem Randomizer-Spiel eines Spielers: { name: ROM-Name, r: { Ort: [Arten] } } oder null.
-// Jeder würfelt sein eigenes Spiel – so sieht der Partner, was bei dir auf welcher Route vorkommt.
+// Wilde Pokémon aus dem Randomizer-Spiel eines Spielers: { name: ROM-Name, r: { Ort: [Arten] }, seed? } oder null.
+// Jeder würfelt sein eigenes Spiel – so sieht der Partner, was bei dir auf welcher Route vorkommt. seed = Seed des
+// Wurfs (Zahl als Text), wenn im Randomizer des Hubs gewürfelt wurde.
 export function cleanWild(w) {
   if (!w || typeof w !== 'object' || Array.isArray(w) || !w.r || typeof w.r !== 'object') return null;
   // Omega Rubin / Alpha Saphir (game: 'oras') hat Pokémon bis Nr. 721, Platin (ohne game) bis 493
@@ -73,7 +74,9 @@ export function cleanWild(w) {
     r[route] = [...new Set(list.filter(n => Number.isInteger(n) && n >= 1 && n <= max))].slice(0, 40);
   });
   const name = typeof w.name === 'string' ? w.name.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 80) : '';
-  return oras ? { name, game: 'oras', r } : { name, r };
+  const out = oras ? { name, game: 'oras', r } : { name, r };
+  if (typeof w.seed === 'string' && /^-?\d{1,20}$/.test(w.seed)) out.seed = w.seed;
+  return out;
 }
 
 // Friedhof-Eintrag: Pokémon + Schuld (0 = ?, 1/2 = Spieler) + optionale Paar-Kennung

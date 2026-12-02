@@ -1,5 +1,5 @@
 /*
- * oras-save.js – liest Spielstände von Pokémon Omega Rubin / Alpha Saphir direkt im Browser.
+ * oras-save.js – liest Spielstände von Pokémon Omega Rubin / Alpha Saphir und X / Y direkt im Browser.
  *
  * Gegenstück zu pt-save.js mit derselben Ausgabe (parse), damit Save-Viewer und Save-Editor beide Spiele
  * gleich anzeigen. Die Datei kommt von Citra (Rechtsklick aufs Spiel → Speicherdatenordner öffnen → „main“)
@@ -15,7 +15,11 @@
  * im Pokémon. Namen sind UTF-16.
  *
  * Offsets nach PKHeX (SAV6AO, PK6, MyItem6AO, Zukan6AO), geprüft an einem echten Citra-Spielstand.
- * Benötigt ORAS_DATA aus data-oras.js (Namen, Basiswerte).
+ * Benötigt ORAS_DATA aus data-oras.js (Namen, Basiswerte – enthält auch alle X/Y-Items und Kalos-Orte).
+ *
+ * X / Y (LAYOUTS.xy, PKHeX SAV6XY / SaveBlockAccessor6XY): gleiches Pokémon-Format und Verzeichnis, aber 0x65600 Byte
+ * (55 Blöcke): Tasche, Geld/Orden, Box-Namen, Trainer und Team an denselben Stellen, Ruhmeshalle, Pension (nur eine)
+ * und Boxen woanders. Edition im Trainer-Bereich: 24 X, 25 Y.
  */
 (function (root, factory) {
   var api = factory();
@@ -24,15 +28,30 @@
 })(this, function () {
   'use strict';
 
-  var SIZE = 0x76000;
-  var TABLE = SIZE - 0x200;        // Block-Verzeichnis
+  var SIZE = 0x76000;               // Omega Rubin / Alpha Saphir
+  var SIZE_XY = 0x65600;            // X / Y
   var BEEF = 0x42454546;
-  var L = {
-    bag: 0x00400, playTime: 0x01800, misc: 0x04200, boxLayout: 0x04400, trainer: 0x14000, party: 0x14200,
-    partyCount: 0x14200 + 6 * 260, dex: 0x15000, hallOfFame: 0x19E00, daycare: 0x1BC00, box: 0x33000,
-    boxCount: 31, boxSlots: 30, sizeStored: 232, sizeParty: 260
+  // Positionen je Spiel; das Block-Verzeichnis liegt jeweils in den letzten 0x200 Byte
+  var LAYOUTS = {
+    oras: {
+      game: 'oras', size: SIZE,
+      bag: 0x00400, playTime: 0x01800, misc: 0x04200, boxLayout: 0x04400, trainer: 0x14000, party: 0x14200,
+      partyCount: 0x14200 + 6 * 260, dex: 0x15000, hallOfFame: 0x19E00, daycare: 0x1BC00, daycares: 2, box: 0x33000,
+      boxCount: 31, boxSlots: 30, sizeStored: 232, sizeParty: 260,
+      dexLang: 0x400, versions: { 27: 'or', 26: 'as' }, maxItem: 775, regionalDex: null    // Hoenn: ORAS_DATA.regionalDex
+    },
+    xy: {
+      game: 'xy', size: SIZE_XY,
+      bag: 0x00400, playTime: 0x01800, misc: 0x04200, boxLayout: 0x04400, trainer: 0x14000, party: 0x14200,
+      partyCount: 0x14200 + 6 * 260, dex: 0x15000, hallOfFame: 0x19400, daycare: 0x1B200, daycares: 1, box: 0x22600,
+      boxCount: 31, boxSlots: 30, sizeStored: 232, sizeParty: 260,
+      dexLang: 0x3C8, versions: { 24: 'x', 25: 'y' }, maxItem: 717,
+      // Kalos-Pokédex: Zentral-, Küsten- und Berg-Kalos zusammen (PokéAPI kalos-central/-coastal/-mountain)
+      regionalDex: [650,651,652,653,654,655,656,657,658,659,660,263,264,661,662,663,16,17,18,664,665,666,10,11,12,13,14,15,511,512,513,514,515,516,172,25,26,399,400,206,298,183,184,412,413,414,283,284,129,130,341,342,118,119,318,319,667,668,54,55,83,447,448,280,281,282,475,669,670,671,406,315,407,165,166,415,416,300,301,1,2,3,4,5,6,7,8,9,672,673,674,675,676,84,85,311,312,316,317,559,560,63,64,65,43,44,45,182,161,162,290,291,292,677,678,352,679,680,681,543,544,545,531,235,453,454,580,581,682,683,684,685,313,314,187,188,189,446,143,293,294,295,307,308,41,42,169,610,611,612,719,720,721,425,426,619,620,335,336,325,326,359,686,687,337,338,371,372,373,278,279,276,277,688,689,557,558,72,73,320,321,370,690,691,692,693,120,121,90,91,211,116,117,230,369,551,552,553,694,695,449,450,111,112,464,95,208,527,528,66,67,68,104,105,115,303,696,697,698,699,142,597,598,209,210,309,310,228,229,133,134,135,136,196,197,470,471,700,587,193,469,701,561,622,623,299,476,296,297,538,539,396,397,398,434,435,29,30,31,32,33,34,702,433,358,439,122,577,578,579,360,202,524,525,526,302,703,128,241,179,180,181,127,214,417,79,80,199,102,103,441,458,226,366,367,368,223,224,222,170,171,594,131,144,145,146,50,51,328,329,330,443,444,445,74,75,76,218,219,213,451,452,194,195,704,705,706,588,589,616,617,69,70,71,455,92,93,94,60,61,62,186,23,24,618,339,340,509,510,261,262,504,505,624,625,707,198,430,590,591,270,271,272,418,419,550,708,709,710,711,607,608,609,479,81,82,462,100,101,568,569,220,221,473,712,713,613,614,238,124,582,583,584,459,460,225,215,461,532,533,534,324,27,28,304,305,306,246,247,248,631,632,167,168,21,22,615,227,714,715,207,472,163,164,174,39,40,353,354,570,571,574,575,576,438,185,327,216,217,108,463,123,212,132,333,334,621,633,634,635,147,148,149,716,717,718,150]
+    }
   };
-  var VERSION_OR = 27, VERSION_AS = 26;
+  var L = LAYOUTS.oras;
+  var VERSION_AS = 26;
 
   var BLOCK_POSITION = [
     0,1,2,3, 0,1,3,2, 0,2,1,3, 0,3,1,2, 0,2,3,1, 0,3,2,1, 1,0,2,3, 1,0,3,2,
@@ -91,15 +110,18 @@
   /* ── Datei und Blöcke ──────────────────────────────────────────── */
   function normalize(buf) {
     var b = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
-    return b.length === SIZE ? b : null;
+    return b.length === SIZE || b.length === SIZE_XY ? b : null;
   }
+  // 'oras' | 'xy' | null – an Größe und „BEEF“ im Verzeichnis
   function detect(buf) {
     var b = normalize(buf);
-    return b && u32(b, TABLE + 0x10) === BEEF ? 'oras' : null;
+    if (!b || u32(b, b.length - 0x200 + 0x10) !== BEEF) return null;
+    return b.length === SIZE ? 'oras' : 'xy';
   }
+  function layoutOf(buf) { var g = detect(buf); return g ? LAYOUTS[g] : null; }
   // Verzeichnis: [{ id, offset, size, valid }]
   function blocks(b) {
-    var list = [], pos = 0;
+    var list = [], pos = 0, TABLE = b.length - 0x200;
     for (var i = 0; i < 64; i++) {
       var e = TABLE + 0x14 + i * 8, len = u32(b, e);
       if (!len || pos + len > TABLE) break;
@@ -295,6 +317,7 @@
     var b = normalize(buffer);
     if (!b) return { ok: false, error: 'size', size: buffer.byteLength || buffer.length };
     if (!detect(b)) return { ok: false, error: 'unknown' };
+    var L = layoutOf(b);
 
     var list = blocks(b);
     var boxBlock = list.filter(function (k) { return k.offset === L.box; })[0];
@@ -342,9 +365,10 @@
       boxes.push({ name: decodeString(b, BL + bx * 0x22, 0x22), wallpaper: b[BL + 0x41E + bx], slots: slots });
     }
 
-    // Pension auf Route 117 und im Kampfresort: je 2 Plätze (u32 belegt, u32 gesammelte EP, PK6), 0x1F0 pro Pension
+    // Pension (ORAS: Route 117 und Kampfresort, X/Y: Route 7): je 2 Plätze (u32 belegt, u32 gesammelte EP, PK6),
+    // 0x1F0 pro Pension
     var daycare = [];
-    for (var dc = 0; dc < 4; dc++) {
+    for (var dc = 0; dc < L.daycares * 2; dc++) {
       var base = L.daycare + (dc >> 1) * 0x1F0 + (dc & 1) * (L.sizeStored + 8);
       if (!b[base]) continue;
       var dm = readPK6(D, b, base + 8, L.sizeStored, { area: 'daycare', slot: dc });
@@ -363,7 +387,7 @@
       if (bit(X + 8, sp)) caught.push(sp);
       if (bit(X + 0x68, sp) || bit(X + 0xC8, sp) || bit(X + 0x128, sp) || bit(X + 0x188, sp)) seen.push(sp);
     }
-    var caughtSet = new Set(caught), seenSet = new Set(seen), regional = D.regionalDex;
+    var caughtSet = new Set(caught), seenSet = new Set(seen), regional = L.regionalDex || D.regionalDex;
     var dex = {
       caught: caught,
       seen: seen,
@@ -374,7 +398,8 @@
 
     return {
       ok: true,
-      game: version === VERSION_AS ? 'as' : 'or',
+      game: L.versions[version] || (L.game === 'xy' ? 'x' : version === VERSION_AS ? 'as' : 'or'),   // or/as bzw. x/y
+      kind: L.game,
       checksums: { general: general, storage: !boxBlock || boxBlock.valid, fallback: false },
       currentBox: b[BL + 0x43F],
       trainer: trainer,
@@ -388,7 +413,11 @@
 
   return {
     SIZE: SIZE,
-    LAYOUT: L,
+    SIZE_XY: SIZE_XY,
+    SIZES: [SIZE, SIZE_XY],
+    LAYOUT: L,                 // Omega Rubin / Alpha Saphir
+    LAYOUTS: LAYOUTS,
+    layoutOf: layoutOf,        // (Datei) → LAYOUTS.oras / .xy oder null
     detect: detect,
     parse: parse,
     blocks: function (buffer) { var b = normalize(buffer); return b ? blocks(b) : []; },

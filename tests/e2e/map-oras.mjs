@@ -13,6 +13,8 @@ try {
   });
   await waitFor(page, () => document.body.classList.contains('is-hoenn') && document.getElementById('map-loading')?.hidden, undefined, 90000);
   await waitFor(page, () => document.querySelectorAll('.loc-label').length > 20, undefined, 30000);
+  // Blätter kommen erst nach dem Dekodieren im Hintergrund auf die Karte
+  await waitFor(page, () => [...document.images].some(image => image.src.includes('/tiles-oras/')), undefined, 30000).catch(() => {});
 
   const dir = () => page.evaluate(() => [...document.querySelectorAll('.dir-item')].map(b => b.textContent.trim()));
   const labels = () => page.evaluate(() => [...document.querySelectorAll('.loc-label span')].map(s => s.textContent));
@@ -29,6 +31,8 @@ try {
     or.includes('Team Magmas Versteck') && !or.includes('Team Aquas Versteck'), String(or.length));
   check('ORAS: Orte mit Inhalt stehen im Verzeichnis (Pokémon Liga, MS Tide)', or.includes('Pokémon Liga') && or.includes('MS Tide'));
 
+  // Editionsknöpfe stehen bei den Filtern über der Karte – auch bei zugeschobenem Seitenfenster erreichbar
+  check('ORAS: Seitenfenster ist beim Start zu', await page.evaluate(() => !window.KarteDrawer.isOpen()));
   await page.click('[data-version="as"]');
   await waitFor(page, () => localStorage.getItem('bosse-oras-version') === 'as');
   const as = await dir();

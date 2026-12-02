@@ -1,5 +1,12 @@
 /*
- * Baut die Daten für den Boss-Planer in Rot / Blau (Bosse/bosses-rb.json) aus einem Checkout von pret/pokered.
+ * Baut die Daten für den Boss-Planer in Rot / Blau (Bosse/bosses-rb.json) aus einem Checkout von pret/pokered –
+ * oder in Gelb (Bosse/bosses-yellow.json) aus pret/pokeyellow (erkannt an RIVAL_STARTER_JOLTEON). Unterschiede in Gelb:
+ *  - Sonderattacken: eine Tabelle für alle Trainer (data/trainers/special_moves.asm, SpecialTrainerMoves; Klasse +
+ *    Team-Nummer → Pokémon-Platz, Attacken-Platz, Attacke – überschreibt genau dieses Feld,
+ *    engine/battle/read_trainer_party.asm), statt LoneMoves / TeamMoves / Champ-Sonderfall
+ *  - Rivale mit Evoli: bis zur M.S. Anne ein Team, danach je nach Entwicklung (wRivalStarter: 1 Blitza, 2 Flamara,
+ *    3 Aquana – Labor verloren → Aquana; Labor gewonnen → Flamara, dazu Route 22 gewonnen → Blitza)
+ *  - Jessie & James (Klasse ROCKET, Teams 42–45) als Story-Kämpfe
  *
  * Für jeden Trainer, der im Spiel auf einer Karte steht oder per Skript kämpft, das Team so, wie das Spiel es
  * erzeugt (engine/battle/read_trainer_party.asm, engine/pokemon/add_mon.asm):
@@ -13,7 +20,7 @@
  * Dazu die Gen-1-Werte aller Pokémon (Basiswerte mit einem Spezial-Wert, Typen) und Attacken (Stärke, Typ,
  * Genauigkeit, Effekt) – die Namen kommen zur Laufzeit aus SaveViewer/data-pt.js, die Orte aus Karte/kanto.json.
  *
- * Aufruf (Node 18+):  node build-bosses-rb.js <pokered-checkout> [ausgabe-ordner]
+ * Aufruf (Node 18+):  node build-bosses-rb.js <pokered- oder pokeyellow-checkout> [ausgabe-ordner]
  */
 const fs = require('fs');
 const path = require('path');
@@ -24,10 +31,12 @@ const SRC = path.resolve(process.argv[2] || '');
 const OUT = path.resolve(process.argv[3] || path.join(__dirname, '..'));
 const HUB = path.join(__dirname, '..', '..');
 if (!fs.existsSync(path.join(SRC, 'data/trainers/parties.asm'))) {
-  console.error('Aufruf: node build-bosses-rb.js <pokered-checkout> [ausgabe-ordner]');
+  console.error('Aufruf: node build-bosses-rb.js <pokered- oder pokeyellow-checkout> [ausgabe-ordner]');
   process.exit(1);
 }
 const read = p => fs.readFileSync(path.join(SRC, p), 'utf8');
+const YELLOW = /\bRIVAL_STARTER_JOLTEON\b/.test(read('constants/pokemon_constants.asm'));
+const GAME = YELLOW ? 'yellow' : 'rb';
 const code = line => line.split(';')[0].trim();
 const consts = (p, re) => {
   const out = [];
@@ -139,10 +148,27 @@ for (const line of partyLines) {
 }
 const partiesOf = cls => parties[pointerLabels[classes.indexOf(cls) - 1]] || [];
 
-// Arenaleiter-Sonderattacke (LoneMoves): Nummer der Arena → [Pokémon-Nr. (0 = erstes), Attacke]
+// Rot / Blau – Arenaleiter-Sonderattacke (LoneMoves): Nummer der Arena → [Pokémon-Nr. (0 = erstes), Attacke];
+// Top Vier (TeamMoves): Attacke des 5. Pokémon
+// Gelb – SpecialTrainerMoves: „Klasse:Team“ → [[Pokémon-Platz, Attacken-Platz, Attacke], …] (Plätze ab 0)
 const special = read('data/trainers/special_moves.asm');
-const lone = [...special.split('TeamMoves:')[0].matchAll(/db (\d+), (\w+)/g)].map(m => [+m[1], moveId(m[2])]);
-const teamMoves = Object.fromEntries([...special.split('TeamMoves:')[1].matchAll(/db (\w+),\s*(\w+)/g)].map(m => [m[1], moveId(m[2])]));
+let lone = [], teamMoves = {};
+const trainerMoves = {};
+if (YELLOW) {
+  let cur = null;
+  for (const line of special.split(/\r?\n/)) {
+    const c = code(line);
+    if (!c.startsWith('db ')) continue;
+    const v = c.slice(3).split(',').map(s => s.trim());
+    if (v.length === 2 && classes.includes(v[0])) { cur = `${v[0]}:${+v[1]}`; trainerMoves[cur] = []; }
+    else if (v.length === 3 && cur) trainerMoves[cur].push([+v[0] - 1, +v[1] - 1, moveId(v[2])]);
+    else if (v.length === 1) cur = null;                              // db 0 = Ende des Trainers, db -1 = Ende der Tabelle
+    else throw new Error('SpecialTrainerMoves? ' + c);
+  }
+} else {
+  lone = [...special.split('TeamMoves:')[0].matchAll(/db (\d+), (\w+)/g)].map(m => [+m[1], moveId(m[2])]);
+  teamMoves = Object.fromEntries([...special.split('TeamMoves:')[1].matchAll(/db (\w+),\s*(\w+)/g)].map(m => [m[1], moveId(m[2])]));
+}
 const GYM_NO = { BROCK: 1, MISTY: 2, LT_SURGE: 3, ERIKA: 4, KOGA: 5, SABRINA: 6, BLAINE: 7 };   // Giovanni: nur in der Arena (8)
 
 function movesFor(dex, level) {
@@ -161,6 +187,17 @@ function buildTeam(cls, no, rivalStarter) {
   if (!team) throw new Error(`Team fehlt: ${cls} ${no}`);
   const p = team.map(([level, name]) => [dexOf(name), 0, level, 0, movesFor(dexOf(name), level), null, 0, DVS]);
   const setMove = (i, mv) => { const m = p[i] && p[i][4]; if (!m) return; while (m.length < 3) m.push(0); m[2] = mv; p[i][4] = m.filter(Boolean); };
+  if (YELLOW) {
+    // Feld wird überschrieben; ist es leer (weniger als vier Attacken), kommt die Attacke dazu
+    for (const [i, slot, mv] of trainerMoves[`${cls}:${no}`] || []) {
+      const m = p[i] && p[i][4];
+      if (!m) throw new Error(`Sonderattacke ohne Pokémon: ${cls} ${no} Platz ${i + 1}`);
+      while (m.length < 4) m.push(0);
+      m[slot] = mv;
+    }
+    p.forEach(x => { x[4] = x[4].filter(Boolean); });
+    return p;
+  }
   const gym = cls === 'GIOVANNI' ? (no === 3 ? 8 : 0) : GYM_NO[cls] || 0;
   if (gym) setMove(lone[gym - 1][0], lone[gym - 1][1]);
   if (teamMoves[cls] != null) setMove(4, teamMoves[cls]);
@@ -241,8 +278,10 @@ const PEOPLE = {
   LANCE: ['Top Vier', 'Elite Four', 'Siegfried', 'Lance'], RIVAL1: ['Rivale', 'Rival', 'Blau', 'Blue'],
   RIVAL2: ['Rivale', 'Rival', 'Blau', 'Blue'], RIVAL3: ['Champ', 'Champion', 'Blau', 'Blue'],
 };
+const JESSIE_JAMES = YELLOW ? [42, 43, 44, 45] : [];
 function names(cls, no) {
   if (cls === 'GIOVANNI') return no === 3 ? ['Arenaleiter', 'Leader', 'Giovanni', 'Giovanni'] : ['Rocket-Boss', 'Boss', 'Giovanni', 'Giovanni'];
+  if (cls === 'ROCKET' && JESSIE_JAMES.includes(no)) return ['Team Rocket', 'Team Rocket', 'Jessie & James', 'Jessie & James'];
   return PEOPLE[cls] || [CLASS_DE[cls] || classEn(cls), classEn(cls), '', ''];
 }
 
@@ -260,17 +299,42 @@ const STORY = [
 ];
 const BADGE_LEADERS = ['BROCK', 'MISTY', 'LT_SURGE', 'ERIKA', 'KOGA', 'SABRINA', 'BLAINE', 'GIOVANNI'];
 
+// Gelb: Kämpfe per Skript (Karte angegeben) mit fester Team-Nummer; „true“ = Rivale nach Evolis Entwicklung,
+// Team-Nummer = erste Nummer + wRivalStarter (scripts/PokemonTower2F.asm: +1, SilphCo7F.asm: +4, Route22.asm: +7,
+// ChampionsRoom.asm: +0). Jessie & James: scripts/MtMoonB2F.asm $2a, RocketHideoutB4F.asm $2b, PokemonTower7F.asm $2c,
+// SilphCo11F.asm $2d.
+const RIVAL_EEVEE = { jolteon: 1, flareon: 2, vaporeon: 3 };
+const STORY_YELLOW = [
+  ['RIVAL_OAKS_LAB', 'RIVAL1', 1, 'OaksLab'], ['RIVAL_ROUTE_22', 'RIVAL1', 2, 'Route22'], ['BROCK', 'BROCK', 1],
+  ['JESSIE_JAMES_MT_MOON', 'ROCKET', 42, 'MtMoonB2F'], ['RIVAL_CERULEAN', 'RIVAL1', 3, 'CeruleanCity'], ['MISTY', 'MISTY', 1],
+  ['RIVAL_SS_ANNE', 'RIVAL2', 1, 'SSAnne2F'], ['LT_SURGE', 'LT_SURGE', 1], ['RIVAL_POKEMON_TOWER', 'RIVAL2', 1, 'PokemonTower2F', true],
+  ['ERIKA', 'ERIKA', 1], ['JESSIE_JAMES_HIDEOUT', 'ROCKET', 43, 'RocketHideoutB4F'], ['GIOVANNI_HIDEOUT', 'GIOVANNI', 1],
+  ['JESSIE_JAMES_TOWER', 'ROCKET', 44, 'PokemonTower7F'], ['KOGA', 'KOGA', 1], ['RIVAL_SILPH', 'RIVAL2', 4, 'SilphCo7F', true],
+  ['JESSIE_JAMES_SILPH', 'ROCKET', 45, 'SilphCo11F'], ['GIOVANNI_SILPH', 'GIOVANNI', 2], ['SABRINA', 'SABRINA', 1],
+  ['BLAINE', 'BLAINE', 1], ['GIOVANNI', 'GIOVANNI', 3], ['RIVAL_ROUTE_22_2', 'RIVAL2', 7, 'Route22', true],
+  ['LORELEI', 'LORELEI', 1], ['BRUNO', 'BRUNO', 1], ['AGATHA', 'AGATHA', 1], ['LANCE', 'LANCE', 1],
+  ['CHAMPION', 'RIVAL3', 0, 'ChampionsRoom', true],
+];
+
 const trainers = {};
 const idOf = (cls, no) => classes.indexOf(cls) * 100 + no;
-function addTrainer(cls, no, at, rivalStarter) {
+// variant: Team hängt von deinem Starter (Rot / Blau) bzw. Evolis Entwicklung (Gelb) ab → Hinweis im Planer
+function addTrainer(cls, no, at, rivalStarter, variant) {
   const id = idOf(cls, no);
   const [cd, ce, nd, ne] = names(cls, no);
-  trainers[id] = { k: `${cls}_${no}`, cd, ce, nd, ne, c: cls, d: 0, it: heals[cls] || [], l: at.l >= 0 ? at.l : null, a: at.a, m: '',
-    p: buildTeam(cls, no, rivalStarter) };
-  if (/^RIVAL/.test(cls)) trainers[id].r = 1;
+  trainers[id] = { k: `${cls}_${no}`, cd, ce, nd, ne, c: cls === 'ROCKET' && JESSIE_JAMES.includes(no) ? 'JESSIE_JAMES' : cls, d: 0,
+    it: heals[cls] || [], l: at.l >= 0 ? at.l : null, a: at.a, m: '', p: buildTeam(cls, no, rivalStarter) };
+  if (YELLOW ? variant : /^RIVAL/.test(cls)) trainers[id].r = 1;
   return id;
 }
-const story = STORY.map(([key, cls, no, map]) => {
+const story = (YELLOW ? STORY_YELLOW : STORY).map(([key, cls, no, map, variants]) => {
+  if (YELLOW && map) {
+    const at = place(map);
+    if (!variants) return { key, ids: { all: addTrainer(cls, no, at) } };
+    const ids = {};
+    for (const [evo, k] of Object.entries(RIVAL_EEVEE)) ids[evo] = addTrainer(cls, no + k, at, null, true);
+    return { key, ids };
+  }
   if (/^RIVAL/.test(cls)) {
     const at = place(map);
     const ids = {};
@@ -292,10 +356,11 @@ for (const [k, at] of Object.entries(where)) {
 let commit = 'unknown';
 try { commit = execFileSync('git', ['-C', SRC, 'rev-parse', '--short=12', 'HEAD'], { encoding: 'utf8' }).trim(); } catch (e) { /* kein Git */ }
 const out = {
-  version: 1, source: `pret/pokered@${commit}`, gen: 1,
+  version: 1, source: `pret/${YELLOW ? 'pokeyellow' : 'pokered'}@${commit}`, gen: 1,
   locs, story, post: [], badgeLeaders: BADGE_LEADERS, trainers, moveExtra, weight: [], areaEn, fem: [],
   personal, moveInfo,
 };
-fs.writeFileSync(path.join(OUT, 'bosses-rb.json'), JSON.stringify(out));
+const file = `bosses-${GAME}.json`;
+fs.writeFileSync(path.join(OUT, file), JSON.stringify(out));
 const n = Object.keys(trainers).length;
-console.log(`bosses-rb.json: ${n} Trainer, ${story.length} Story-Kämpfe, ${personal.length - 1} Pokémon, ${moveInfo.length - 1} Attacken (${commit})`);
+console.log(`${file}: ${n} Trainer, ${story.length} Story-Kämpfe, ${personal.length - 1} Pokémon, ${moveInfo.length - 1} Attacken (${commit})`);
