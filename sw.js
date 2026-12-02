@@ -18,8 +18,8 @@
  * und zählt dabei VERSION hoch (tests/sw-version.test.cjs prüft das). Die vorderen Stellen von VERSION dürfen
  * von Hand angehoben werden. Nach neu gerenderten Kartenblättern: TILE_VERSION hochzählen.
  */
-const VERSION = '0.1.126';            // steht unten auf der Startseite
-const CONTENT = '88f736b565';       // ändert sich mit jeder Datei → neue Version für alle Geräte
+const VERSION = '0.1.127';            // steht unten auf der Startseite
+const CONTENT = '4c1a9bcfcc';       // ändert sich mit jeder Datei → neue Version für alle Geräte
 const TILE_VERSION = 't34';
 const PREFIX = 'pokehub-';
 const STATIC_CACHE = `${PREFIX}static-${VERSION}`;

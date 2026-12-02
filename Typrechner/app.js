@@ -121,18 +121,20 @@ const inGen = (type, gen) => gen >= (TYPE_FROM_GEN[type] || 1);
 const LAST_ID = { 1:151, 2:251, 3:386, 4:493, 5:649, 6:721, 7:809, 8:905, 9:1025 };
 
 // Typ-Symbole aus Types.png (5 × 4 Felder à 216 × 239 px, Symbol ca. 144 px groß)
+// Gift = magenta Totenkopf [2,3], Psycho = rosa Spirale [3,2]. Das lila Auge [4,2] ist das Psycho-Symbol aus dem
+// Sammelkartenspiel und bleibt unbenutzt; [4,3] ist „???“.
 const TYPE_SPRITE_POS = {
   Grass:[0,0], Fire:[1,0], Water:[2,0], Electric:[3,0], Normal:[4,0],
   Fighting:[0,1], Dark:[1,1], Steel:[2,1], Dragon:[3,1], Fairy:[4,1],
-  Bug:[0,2], Flying:[1,2], Ghost:[2,2], Poison:[3,2], Psychic:[4,2],
-  Ground:[0,3], Rock:[1,3], Ice:[3,3],
+  Bug:[0,2], Flying:[1,2], Ghost:[2,2], Psychic:[3,2],
+  Ground:[0,3], Rock:[1,3], Poison:[2,3], Ice:[3,3],
 };
 // Gemessene Mitte des Symbols im jeweiligen Feld
 const ICON_CENTER = {
   Grass:[115,109], Fire:[103.5,111], Water:[115,110.5], Electric:[112,111], Normal:[104.5,110],
   Fighting:[114,108], Dark:[106,107], Steel:[113.5,108], Dragon:[112,108], Fairy:[104,108],
-  Bug:[111,102.5], Flying:[105,102], Ghost:[114,101.5], Poison:[113,103], Psychic:[105,105],
-  Ground:[108,96.5], Rock:[104,94], Ice:[116,95.5],
+  Bug:[111,102.5], Flying:[105,102], Ghost:[114,101.5], Psychic:[113,103],
+  Ground:[108,96.5], Rock:[104,94], Poison:[119,96], Ice:[116,95.5],
 };
 function typeIcon(type, size) {
   const [col, row] = TYPE_SPRITE_POS[type] ?? [0, 0];
